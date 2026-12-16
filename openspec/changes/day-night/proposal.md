@@ -64,7 +64,11 @@ picture.
      and the terminal (6.2:1).
    - The quieter text comes to between 1.5:1 and 4.1:1. It passes nowhere.
 
-   The plan, in this order:
+   The plan, in this order (the first line added on 16 December 2026, after measuring the
+   mock in a browser; picture `09`, your yes the same day):
+   0. **The frost's grain is half as strong by night as in picture 02.** Its pale speckles
+      turned out to be the brightest pixels behind the text; with the grain as mocked the lamps
+      would have to go nearly out.
    1. **Each window's glow gets a night version: deeper and darker.** Roughly 40 to 60 per cent
       of its day brightness (ANNA's 63, the terminal's 88). The glass stays as see-through as in
       picture 02. This is the same idea as the cards: by night a lamp is deeper, not paler.

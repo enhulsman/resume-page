@@ -76,3 +76,16 @@ and in night look A.
   surroundings must become the stone ground; the mock shifts the colours, the build has to refit them.
 - Each project's index colour on stone (the "02", "04" marks) is a dark ink; it needs a night value.
 - The name's tint is off under reduced motion today; A's lit name needs a still version.
+
+## Night glass, measured (16 Dec, after the choice)
+
+Picture: `09-night-glass-measured.png` (`glass-measure.mjs` with `glass-recipes.json`; the pictures
+themselves are not in git). Look A as mocked, in a browser at 1440 and 390 px: every text in a
+frosted window, in its night ink, against the brightest pixel behind it, grain and sheen on.
+
+- As in picture 02 the quiet text reaches 2.1 to 4.7 and the main text 2.8 to 5.5 (4.5 is needed).
+- The brightest pixels behind the text are the grain's pale speckles, not the glow. With the grain
+  as mocked (0.16) the glows would have to drop to 10 to 24 % of their day brightness.
+- **Chosen (Ezra, 16 Dec):** the night grain at half strength (0.08), then each glow deepened to 40
+  to 88 % of day. Measured so: quiet 4.6 to 5.9, main 4.9 to 8.2.
+- Still open in the build: red text on glass (3.2 to 3.6 in every state) needs a paler red.

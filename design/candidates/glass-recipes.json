@@ -1,0 +1,6 @@
+[
+ {"name":"picture02","factors":1},
+ {"name":"plan","factors":{"flame":0.63,"cards":0.88,"moss":0.45,"henk":0.52,"sandbox":0.40,"bible":0.42,"dusk":0.45,"finance":0.43,"herdr":0.44}},
+ {"name":"grain08","factors":{"flame":0.63,"cards":0.88,"moss":0.45,"henk":0.52,"sandbox":0.40,"bible":0.42,"dusk":0.45,"finance":0.43,"herdr":0.44},"css":"html[data-glass-night=\"dark\"] .glass-window::after { opacity: 0.08; }"},
+ {"name":"glowonly","factors":{"flame":0.24,"cards":0.88,"moss":0.40,"henk":0.12,"sandbox":0.18,"bible":0.42,"dusk":0.45,"finance":0.13,"herdr":0.10}}
+]

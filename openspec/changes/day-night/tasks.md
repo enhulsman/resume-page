@@ -26,7 +26,8 @@ builder sees another's half-written files, index or dev server:
   rebased on the first's merge if they conflict; by the file lists below they should not.
 - Every builder stops the dev server it started, and only that one, when its group is done.
 - Gate before group 4: Ezra has said yes to the contrast order (design decision 13) from the
-  coordinator's picture.
+  coordinator's pictures. Given on 16 December 2026, with the night grain at half strength as
+  its first step (picture `09`).
 - Ezra's two open decisions (`proposal.md`): the switch's name is needed before 6.3; what the page
   does in a slow drag before 6.5. Until he answers, group 6 builds his recommended pick and says
   so in its report.
@@ -102,7 +103,7 @@ Owns: `src/scripts/day-night/toggle/` (the twelve vendored files only), `tests/t
 
 ## 4. Tokens and the window glows: every colour gets a night value (main checkout, port 4321)
 
-Starts only after Ezra's yes to design decision 13.
+Starts only after Ezra's yes to design decision 13 (given on 16 December 2026).
 
 Owns: `src/styles/stone.css`, `src/styles/overzicht.css`, the `<style>` blocks of
 `src/components/stone/{About,AnnaSection,AnnaWindow,DiagramView,DrawingPane,FinanceWindow,GlassCard,HerdrWindow,ProjectGlassCard,ProjectWindow}.astro`
@@ -119,7 +120,7 @@ frontmatter or markup), `src/components/stone/GlassWindow.astro` (whole),
 - [ ] 4.3 Give the existing measured tests a night pass in the same page: glass-material "Window text, measured" and "No colour panels" (`tests/glass-home.e2e.mjs`), stone-inner-pages "Every text on inner-page glass" (`tests/inner-site.e2e.mjs`), stone-contact "Measured" and "Focus" (`tests/inner-contact.e2e.mjs`)
 - [ ] 4.4 `stone.css`: the day block, the night block and its copy for pages without JavaScript, inside `@media screen`, with the names and starting values of design decision 3; `color-scheme` per look; the look-switch rules for `[data-looks]` (`--base`, `--fallback`), `.hue-ink` and `[data-glow]` (group 5 fills the cards' inline values); `--look-turn`. `overzicht.css`: its literal tokens move to `stone.css`, its two `color-scheme: light` lines go
 - [ ] 4.5 Replace every literal the scan lists with a token, file by file; day values unchanged. Run the day baseline after each file
-- [ ] 4.6 Night contrast, in the order of design decision 13 and no other: (1) `glass.ts`: `night` on every window glow, starting from the table's colours; `glowBackground(glow, look)`; `GlassWindow.astro` prints `--glow-day` and `--glow-night` in place of the inline `background`. Tune each glow until "Window text, measured" and "Every text on inner-page glass" pass by night with the glass at 46% and 38%. (2) Only for a window where a glow would have to go so deep that it stops reading as a lamp: raise that glass body, never past 60% (52% for the projects' windows). (3) Only then an ink. Put in the report, for Ezra: per glow the final night colours, each window's measured minimum for the main, the quiet and the red ink, any body that rose and why, and a still of each window at 1440 and 390 beside picture `02`
+- [ ] 4.6 Night contrast, in the order of design decision 13 and no other: (0) `--grain` is `.08` by night (set in 4.4) and is not turned further; (1) `glass.ts`: `night` on every window glow, starting from the table's colours; `glowBackground(glow, look)`; `GlassWindow.astro` prints `--glow-day` and `--glow-night` in place of the inline `background`. Tune each glow until "Window text, measured" and "Every text on inner-page glass" pass by night with the glass at 46% and 38%. (2) Only for a window where a glow would have to go so deep that it stops reading as a lamp: raise that glass body, never past 60% (52% for the projects' windows). (3) Only then an ink. Put in the report, for Ezra: per glow the final night colours, each window's measured minimum for the main, the quiet and the red ink, any body that rose and why, and a still of each window at 1440 and 390 beside picture `02`
 - [ ] 4.7 Run all test commands and the day baseline
 
 ## 5. The lights by night (worktree A, port 4322)

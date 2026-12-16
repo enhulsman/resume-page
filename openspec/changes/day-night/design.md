@@ -152,7 +152,7 @@ The token names are a contract between task groups 4 to 8:
 | `--glass-body-thin` (project windows) | `rgb(250 248 244 / .32)` | `rgb(46 42 38 / .38)` | night.css (alpha minus .08) |
 | `--glass-body-solid` (dialog panel) | `rgb(250 248 244 / .82)` | `rgb(46 42 38 / .9)` | not in the mock; chosen |
 | `--veil` (dialog backdrop) | `rgb(238 234 227 / .6)` | `rgb(29 27 25 / .6)` | the ground |
-| `--grain` (grain opacity) | `.55` | `.16` | night.css |
+| `--grain` (grain opacity) | `.55` | `.08` | half of night.css's `.16` (decision 13, measured) |
 | `--look-turn` | `118ms` | same | the toggle's `TIMING.theme.dur` |
 
 The remaining literals are alpha families (white rims and sheens, warm shadows
@@ -546,7 +546,7 @@ canvas.
 - The terminal's "matrix" easter egg (`#0f0` in `interactive-terminal.ts`) is drawn on a canvas,
   not in a stylesheet; it stays, and is noted on the allow-list.
 
-### 13. Night contrast on glass: one order, three dials
+### 13. Night contrast on glass: the grain first, then one order of three dials
 
 The mock's night glass is `46 42 38` at 46% (38% for the projects' windows), over glows that
 keep their day colours. Pale text over the bright middle of such a glow does not reach 4.5:1.
@@ -580,8 +580,31 @@ three: under the terminal it needs the `cards` glow at 81%, under the contact fo
 line `moss` at 41%. A glow used under both kinds of window (a project's glow also sits under
 its posts' code windows at 46%) has one night tune, set by its thinnest use.
 
+**Measured, 16 December 2026** (`design/candidates/glass-measure.mjs`, picture
+`09-night-glass-measured.png`: the night mock in a browser at 1440 and 390 px, each text in its
+night ink against the brightest pixel behind it, grain and sheen on, as the day's tests measure).
+The table above left out the grain, and the grain decides: its pale speckles at the mock's `.16`
+are the brightest pixels behind the text, and they lie on top of the glass, so neither a deeper
+glow nor a more solid body removes them.
+
+| State | Quiet ink, lowest per glow | Main ink, lowest per glow |
+| --- | --- | --- |
+| Picture 02 (day glows, grain `.16`) | 2.1 to 4.7 | 2.8 to 5.5 |
+| Glows at the table's brightness, grain `.16` | 3.9 to 5.0 (fails under `flame`, `henk`, `sandbox`, `finance`, `herdr`) | 4.3 to 6.9 (fails under `henk`) |
+| No glow at all, grain `.16` | 4.6 to 5.3 | 5.6 to 8.9 |
+| Glows at the table's brightness, grain `.08` | 4.6 to 5.9 | 4.9 to 8.2 |
+| Grain `.16`, glows deepened until the quiet ink passes | 4.6 to 5.0, with five glows at 10 to 24% of day | 4.6 to 8.6 |
+
+With the grain as mocked the glows would have to go nearly out, which is not the look that was
+chosen. Ezra's decision (16 December 2026, from picture 09): the night grain is `.08`, and that
+comes before the order below. Three glows pass by a hair at the table's brightness (`flame` 4.6,
+`herdr` 4.6, `sandbox` 4.7), so task 4.6 may take them a few points deeper. The red glass ink
+measured 3.2 to 3.6 under the terminal and bible-tui's reader in every state: it is step 3's
+to fix. The numbers are the mock's, not the build's; confidence that `.08` with the table's glows
+holds in the build: moderate.
+
 The order, which the specs fix (`glass-material`, "Every text on glass reads at 4.5:1" and
-"Frosted glass has a night body"):
+"Frosted glass has a night body"), with the grain at `.08` before it and not turned further:
 
 1. **The glow's night tune.** `WindowGlow` gains `night: RGB[]`, one colour per light; the
    starting values are the table's. `glowBackground(glow, look)` builds either;
@@ -596,7 +619,8 @@ The order, which the specs fix (`glass-material`, "Every text on glass reads at 
 3. **The inks**, last: `--glass-ink-quiet`, `--glass-ink-2` and `--glass-ink-red` may be made
    lighter toward the main glass ink, never past it.
 
-Ezra confirms this order from a picture before group 4 starts (the coordinator is making it).
+Ezra confirmed this order from picture 08 and, with the grain's step before it, from picture 09
+(16 December 2026).
 
 - Rejected: one global strength for all glows (the mock's `--n-glow`). The terminal's glow needs
   12% off, the sandbox's 60%; one number would dim the terminal for the sandbox's sake.
@@ -607,9 +631,9 @@ Ezra confirms this order from a picture before group 4 starts (the coordinator i
 ## Risks / Trade-offs
 
 1. **Night text on glass does not reach 4.5:1 with the pictures' values** (decision 13: main ink
-   2.2:1 to 6.2:1, quiet ink 1.5:1 to 4.1:1, computed). → Mitigation: the ordered plan of
-   decision 13, confirmed by Ezra from a picture before group 4; the measured tests are the
-   judge. What remains uncertain is how deep a glow can go before it stops reading as a lamp
+   2.2:1 to 6.2:1, quiet ink 1.5:1 to 4.1:1, computed; measured on the mock 2.8 to 5.5 and 2.1 to
+   4.7). → Mitigation: the night grain at half strength and then the ordered plan of decision 13,
+   both confirmed by Ezra from pictures; the measured tests are the judge. What remains uncertain is how deep a glow can go before it stops reading as a lamp
    behind the glass; that is judged by eye in task 4.6 and shown in 10.3. On ribbed cards the
    day's safe case inverts as well (pale text over a bright lamp); the pane's quiet band and
    the night tunes carry it, and "Card text across the loop" runs in both looks. Confidence
@@ -659,8 +683,8 @@ For Ezra (worded in `proposal.md`):
    clause and the scenario "A slow drag across the middle and back" of `day-night` "The site
    turns with the toggle" change, and decision 9 with them.
 2. The switch's name for screen readers: "Dark mode" or "Night".
-3. His yes to the order of decision 13 (glow tunes first, glass opacity second up to 60%, inks
-   last), from the coordinator's picture, before group 4 starts.
+3. Answered, 16 December 2026: yes to the order of decision 13 (glow tunes first, glass opacity
+   second up to 60%, inks last), and to the night grain at half strength before it.
 
 Not determined, each with what settles it:
 
