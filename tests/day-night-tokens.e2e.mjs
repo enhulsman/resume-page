@@ -9,10 +9,9 @@
 // needs night from the first paint stores it first (`withLook`). Every wait is on state (load, the
 // glass, the conversation, the artefacts, the drawings, frame counts), never a fixed sleep.
 //
-// Left to later groups, each marked where it waits: the hue inks' night colour (group 5, 5.5) is
-// measured by night in a `todo` subtest; the ribbed cards' text on /projects (`.pc`, on its own
-// ground) is stone-projects-index's, with its night pass in group 5 (5.3); the switch's focus stop
-// and its `display: none` without JavaScript are group 6's (6.1).
+// Measured elsewhere: the ribbed cards' text on /projects (`.pc`, on its own ground) is
+// stone-projects-index's, by day and by night (tests/inner-projects.e2e.mjs). Left to a later group:
+// the switch's focus stop and its `display: none` without JavaScript are group 6's (6.1).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PNG } from 'playwright-core/lib/utilsBundle';

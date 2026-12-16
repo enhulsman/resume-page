@@ -340,8 +340,10 @@ test('Focus: the Name input, reached with Tab, draws a 2 px ring in the ink of t
     let n = 0;
     while (n < 30 && (await page.evaluate(() => document.activeElement?.id)) !== 'name') { await page.keyboard.press('Tab'); n++; }
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'name', `${look}: Tab reaches Name`);
-    // overzicht's reduced-motion rule gives every change a 0.01 ms transition: read it a frame later
+    // overzicht's reduced-motion rule gives every change a 0.01 ms transition: read once none runs
+    // (two frames were not always enough on a busy machine: the ring was once read at 1.885 px)
     await frames(2);
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition && a.playState === 'running'));
     const r = await page.locator('#name').evaluate((el) => {
       const cs = getComputedStyle(el), probe = document.createElement('span');
       probe.style.color = 'var(--stone-ink)'; document.body.append(probe);
