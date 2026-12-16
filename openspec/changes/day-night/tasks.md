@@ -1,0 +1,217 @@
+## Where each group works
+
+The integration branch is `feat/day-night`, in the main checkout `/home/wsl/Coding/resume-page`.
+Its dev server is the only one on port 4321, and no other checkout ever uses 4321.
+
+Groups that run side by side each get a git worktree, a branch and a port of their own, so no
+builder sees another's half-written files, index or dev server:
+
+| Wave | Group | Checkout | Branch | Port | Merged into `feat/day-night` |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 | main checkout | `feat/day-night` | 4321 | (works on it) |
+| 2 | 2 | worktree A | `day-night/2-look` | 4322 | first |
+| 2 | 3 | worktree B | `day-night/3-toggle-modules` | 4323 | second |
+| 3 | 4 | main checkout | `feat/day-night` | 4321 | (works on it) |
+| 4 | 5 | worktree A | `day-night/5-lights` | 4322 | first |
+| 4 | 6 | worktree B | `day-night/6-footer` | 4323 | second |
+| 5 | 7 | worktree A | `day-night/7-name` | 4322 | first |
+| 5 | 8 | worktree B | `day-night/8-turn` | 4323 | second |
+| 6 | 9 to 12 | main checkout | `feat/day-night` | 4321 | (works on it) |
+
+- A wave starts only when the one before it is merged and green in the main checkout.
+- A worktree is cut from `feat/day-night` at the start of its wave (`git worktree add`, or the
+  Agent tool's worktree isolation), gets its own `npm ci`, and is removed after its merge.
+- The merge order within a wave is fixed, as in the table. After each merge the full suite runs in
+  the main checkout on 4321 before the next branch is merged. The second branch of a wave is
+  rebased on the first's merge if they conflict; by the file lists below they should not.
+- Every builder stops the dev server it started, and only that one, when its group is done.
+- Gate before group 4: Ezra has said yes to the contrast order (design decision 13) from the
+  coordinator's picture.
+- Ezra's two open decisions (`proposal.md`): the switch's name is needed before 6.3; what the page
+  does in a slow drag before 6.5. Until he answers, group 6 builds his recommended pick and says
+  so in its report.
+
+## Test commands (every group ends with all of them green, in its own checkout)
+
+`PORT` is the group's port from the table.
+
+- Unit: `npm test`
+- Build: `npm run build`
+- Browser: start `npx astro dev --host 127.0.0.1 --port $PORT` if the checkout has none running,
+  then `BASE=http://127.0.0.1:$PORT npm run test:e2e`
+- Day baseline (local only; it skips without the variable):
+  `DAY_BASELINE=<dir outside the repo> BASE=http://127.0.0.1:$PORT node --test tests/day-night-baseline.e2e.mjs`
+
+## Rules for every group
+
+- Tests first: write the group's tests from the scenarios it names, see them fail for the right
+  reason, then build, then run every command above, then commit the group on its own branch through
+  the git-commit-handler. Never push.
+- A failing test is fixed in the implementation. A test is rewritten only where a task names it.
+- A group touches only the files listed under it. If it needs a change elsewhere, it stops and
+  says so.
+- Browser tests wait on state (`__glassReady`, `__toggle.ready`, `__glass.look`,
+  `document.fonts.ready`, frame counts), never on a fixed sleep. Light-sensitive checks hold the
+  light with `?t=` or `__glass.at(t)`; the toggle's clock is driven by hand with
+  `__toggle.manual()` and `__toggle.step()`.
+- A test sets the look through `tests/lib/look.mjs` (`withLook(context, 'night')` stores it before
+  the page loads; `turn(page, 'night')` switches in the open page through `window.__look.set`),
+  never by writing `data-look` itself.
+- One browser context per route per file, reused across widths and across looks: load by day,
+  measure, switch to night in the same page, measure again.
+- Text an outsider reads is shown to Ezra verbatim before it ships. In this change that is one
+  string: the switch's name (`footer.switch`).
+
+## 1. Baselines and fixtures (before any change to `src/`)
+
+Owns: `tests/day-night-baseline.e2e.mjs`, `tests/lib/look.mjs`, `tests/lib/imports.mjs`,
+`tests/fixtures/toggle/**`, `package.json`, and one empty test file per name in groups 2 to 11.
+
+- [ ] 1.1 `tests/day-night-baseline.e2e.mjs` (day-night "The day look did not move"): with `DAY_BASELINE_WRITE=1` it saves, and otherwise compares, full-page still screenshots of `/`, `/projects`, `/blog`, `/resume`, `/contact` (`?t=2.4`, reduced motion, 1440x900 and 390x844), tolerance 2 levels a channel; without `DAY_BASELINE` it skips. Each shot hides `[data-day-night]` (an injected style, so the toggle's light and shadow, which reach about 120 px above the footer, are not in it) and is cut off at the footer's top edge. Capture the baselines now, on `main`'s code, into a directory outside the repository, and note its path in the report
+- [ ] 1.2 `tests/fixtures/toggle/record.mjs`: a one-off script that serves the study (`TOGGLE_STUDY=/home/wsl/Coding/studies/02-toggle`; it stops unless that checkout is at commit `4f49c0a`) on a port of its own that is not 4321 to 4323, and records under the software GL of `tests/lib/browser.mjs`: (a) `motion.json` at device pixel ratio 2, from day and from night, for a click, a press held 300 ms and released, a slow drag across the middle and back to 40% released, a fast drag released at 60%, and a second click 150 ms in, each stepped to rest in 2 ms steps (`ang`, `k`, `gt`, `kl`, `kw`, `kh` per sample, with the pointer and key events that produced them); (b) the cells, rim and far-rim canvases as PNG at ratio 2 at rest by day and night and 135 ms and 250 ms into a switch each way with seed 1, and at ratios 1 and 3 at rest by day and night; (c) composite screenshots at ratio 2 of the box 120 px round the track, the page canvas hidden and the stage's background one flat colour: at rest by day over `#EEEAE3` and by night over `#1D1B19`, and at 135 ms and 250 ms each way over both; (d) the largest alpha on the outer ring of every rim and far-rim canvas, written into the manifest. Run it once; commit its output and the script. If (d) is above 1 level anywhere, stop and report (design decision 7)
+- [ ] 1.3 Copy `ref/drag.json` and `ref/drag_light.json` from the study into `tests/fixtures/toggle/` (numbers only; no image, no video of the original); `main-constants.json`: the source text of `INK`, `WELL`, `KNOB`, `PITCH`, `TRACK_W`, `TRACK_H`, `TRACK_R`, `INSET`, `TOP`, `X`, `GEO`, `R`, `RM`, `KNOB_DRAW` and `GLYPH_SHIFT` from the study's `main.js`
+- [ ] 1.4 `tests/lib/imports.mjs`: one function that removes every import statement from a module's text, also those in the middle of a file and those that span lines (the study's tests have both), used by the manifest and by the test that checks it. `tests/fixtures/toggle/manifest.json`: the study's commit, and per module and per test file the study's SHA-256 (for test files: of the text without its import statements)
+- [ ] 1.5 `tests/lib/look.mjs` (`withLook`, `turn`); create every new test file named in groups 2 to 11 as an empty file with a one-line header, and add them to the three lists in `package.json` (`test`: the `*.test.mjs` files; `test:e2e:still`: the `*.e2e.mjs` files; `test:e2e:live`: `tests/day-night-turn.live.e2e.mjs`), so no later group edits `package.json`
+- [ ] 1.6 Run all test commands
+
+## 2. The look rule, the boot script, the runtime (worktree A, port 4322)
+
+Owns: `src/config/looks.ts`, `src/scripts/day-night/boot.js`, `src/scripts/day-night/look.js`,
+`src/layouts/OverzichtLayout.astro`, `src/components/Metadata.astro`,
+`src/scripts/overzicht/chrome.js`, `src/pages/contact.astro`, `tests/day-night-look.test.mjs`,
+`tests/day-night-look.e2e.mjs`, `tests/glass-chrome.e2e.mjs`.
+
+- [ ] 2.1 Unit tests (`tests/day-night-look.test.mjs`): day-night "The rule, as a function", "The boot function" (fake window and document; stored, device, throwing storage, missing `matchMedia`); `boot` and `resolveLook` agree over the whole table; `boot.toString()` is under 1024 bytes and names no outer variable
+- [ ] 2.2 Browser tests (`tests/day-night-look.e2e.mjs`): "A first visit follows the device", "A stored choice beats the device", "Storage that throws" (the load half; the flip half is 6.1), "The old site's key is ignored", "The first painted frame" (an init script sampling before every paint; also with the stylesheets held back 400 ms), "The script in the head" (served HTML fetched as text; the script run against a fake window), "Alone" (every script request aborted), "The device turns dark while the page is open", "A stored choice holds", "Two tabs" and "The choice removed elsewhere" (the look set through `window.__look` until the switch exists), "Back to a kept page" (a dispatched `pageshow` with `persisted`), "By look" and "In the HTML" (`color-scheme`, `theme-color`); stone-contact "Rendered in the look" and "The look changes with the form half filled" (Turnstile stubbed). The body-background assertions wait for group 4's tokens: until then they assert `data-look` and the metas, and carry a `todo` that 4.1 removes
+- [ ] 2.3 Rewrite in `tests/glass-chrome.e2e.mjs` the test "dark system theme on ${path}: the ground stays stone, no theme button" (decision 16 December 2026: the site has a night look) as stone-homepage "Dark device": nothing stored, and `localStorage.theme` = `light`, give `data-look` `night`; the bar holds no theme button
+- [ ] 2.4 `src/config/looks.ts` (`LOOKS`, `GROUND`); `boot.js` (no imports, one function); `look.js`: `resolveLook`, `getLook`, `setLook` (with `source`), `setChoice` (the one writer of `aria-checked`), the `storage`, device and `pageshow` listeners, the `lookchange` event, `window.__look`
+- [ ] 2.5 `OverzichtLayout.astro`: the inline boot script after the metas (`set:html` from `boot.toString()`), the comment "No ... dark theme" corrected; `Metadata.astro`: two `theme-color` metas from `GROUND`, the default `#c9942b` removed; `chrome.js` imports `look.js`, its comment "No theme" corrected
+- [ ] 2.6 `contact.astro`: Turnstile's `theme` from `data-look` at render (the comment at line 86 corrected); on `lookchange` the widget removed and rendered again, not while a message is being sent
+- [ ] 2.7 Run all test commands
+
+## 3. The toggle's modules and tests come over (worktree B, port 4323)
+
+Owns: `src/scripts/day-night/toggle/` (the twelve vendored files only), `tests/toggle-*.test.mjs`,
+`tests/lib/expect.mjs`, `tests/day-night-toggle.test.mjs`.
+
+- [ ] 3.1 Unit tests (`tests/day-night-toggle.test.mjs`): day-night "The modules are the study's" (vendored hash; with the JSON attribute removed, the study's hash; twelve files; commit `4f49c0a`; `DRAG_AIM.knob` is 0.5), "The study's tests come along" (fourteen files; each one's text without import statements hashes to the manifest's; the run reports 309), "Nothing at the canvases' edges", and the source half of "The harness stayed behind"
+- [ ] 3.2 Copy the twelve files from the study at `4f49c0a`; add `with { type: 'json' }` to the JSON imports of `page.js` and `rimfield.js` (Vite here already takes it: `src/scripts/glass/model.js` line 5)
+- [ ] 3.3 `tests/lib/expect.mjs`: the fourteen matchers on `node:assert`, with a test of its own in `tests/day-night-toggle.test.mjs` for `toBeCloseTo`'s digits and `toMatchObject`
+- [ ] 3.4 Carry the fourteen test files over as `tests/toggle-<name>.test.mjs`, changing import statements only
+- [ ] 3.5 Run all test commands; the unit run reports the 309
+
+## 4. Tokens and the window glows: every colour gets a night value (main checkout, port 4321)
+
+Starts only after Ezra's yes to design decision 13.
+
+Owns: `src/styles/stone.css`, `src/styles/overzicht.css`, the `<style>` blocks of
+`src/components/stone/{About,AnnaSection,AnnaWindow,DiagramView,DrawingPane,FinanceWindow,GlassCard,HerdrWindow,ProjectGlassCard,ProjectWindow}.astro`
+and `src/components/diagrams/{HenkFlow,SandboxArchitecture}.astro` (style blocks only, no
+frontmatter or markup), `src/components/stone/GlassWindow.astro` (whole),
+`src/config/glass.ts` (`WindowGlow`, `windowGlows` and `glowBackground` only),
+`tests/day-night-tokens.test.mjs`, `tests/day-night-tokens.e2e.mjs`,
+`tests/day-night-look.e2e.mjs` (the `todo`s only), `tests/glass-ink.test.mjs`,
+`tests/glass-home.test.mjs`, `tests/glass-home.e2e.mjs`, `tests/inner-site.e2e.mjs`,
+`tests/inner-contact.e2e.mjs`.
+
+- [ ] 4.1 Unit tests (`tests/day-night-tokens.test.mjs`): day-night "The blocks agree", "No literal colours outside the tokens" (with its allow-list and a reason per entry), "The grounds agree with config", "The palette, as numbers"; glass-material "The tokens are opaque and defined once" (rewrite the existing test in `tests/glass-ink.test.mjs` to the new wording: four inks, once per look), "Night glows, in config", "The dials stay in their bounds"; the existing glow test in `tests/glass-home.test.mjs` keeps its day assertions. The list the literal scan prints is the group's worklist. Remove the `todo`s 2.2 left
+- [ ] 4.2 Browser tests (`tests/day-night-tokens.e2e.mjs`): day-night "Text on stone, measured in both looks", "Focus is visible in both looks" (the switch's stop is 6.1), "A page printed by night", "No JavaScript, dark device" (the token and glow half); glass-material "A dark body, still glass", "No day wash left inside", "The dialog by night", "The day's glass did not move"; stone-blog "Code by night"; stone-resume "Print by night"
+- [ ] 4.3 Give the existing measured tests a night pass in the same page: glass-material "Window text, measured" and "No colour panels" (`tests/glass-home.e2e.mjs`), stone-inner-pages "Every text on inner-page glass" (`tests/inner-site.e2e.mjs`), stone-contact "Measured" and "Focus" (`tests/inner-contact.e2e.mjs`)
+- [ ] 4.4 `stone.css`: the day block, the night block and its copy for pages without JavaScript, inside `@media screen`, with the names and starting values of design decision 3; `color-scheme` per look; the look-switch rules for `[data-looks]` (`--base`, `--fallback`), `.hue-ink` and `[data-glow]` (group 5 fills the cards' inline values); `--look-turn`. `overzicht.css`: its literal tokens move to `stone.css`, its two `color-scheme: light` lines go
+- [ ] 4.5 Replace every literal the scan lists with a token, file by file; day values unchanged. Run the day baseline after each file
+- [ ] 4.6 Night contrast, in the order of design decision 13 and no other: (1) `glass.ts`: `night` on every window glow, starting from the table's colours; `glowBackground(glow, look)`; `GlassWindow.astro` prints `--glow-day` and `--glow-night` in place of the inline `background`. Tune each glow until "Window text, measured" and "Every text on inner-page glass" pass by night with the glass at 46% and 38%. (2) Only for a window where a glow would have to go so deep that it stops reading as a lamp: raise that glass body, never past 60% (52% for the projects' windows). (3) Only then an ink. Put in the report, for Ezra: per glow the final night colours, each window's measured minimum for the main, the quiet and the red ink, any body that rose and why, and a still of each window at 1440 and 390 beside picture `02`
+- [ ] 4.7 Run all test commands and the day baseline
+
+## 5. The lights by night (worktree A, port 4322)
+
+Owns: `src/config/glass.ts` (everything but the window glows), `src/scripts/glass/panes.js`,
+`src/components/stone/GlassCard.astro` and `ProjectGlassCard.astro` (frontmatter and markup),
+`src/components/stone/Projects.astro`, `src/layouts/ProjectLayout.astro`,
+`src/layouts/BlogLayout.astro`, `src/pages/projects/index.astro`,
+`tests/day-night-glass.test.mjs`, `tests/day-night-glass.e2e.mjs`, `tests/glass-home.e2e.mjs`,
+`tests/inner-projects.e2e.mjs`.
+
+- [ ] 5.1 Unit tests (`tests/day-night-glass.test.mjs`): glass-material "Every light has both sets" (the day values against a table recorded in the test from `main`), "The hue ink in both looks" (HSL hue); `fallbackFor(card, 'night')` builds from the night set
+- [ ] 5.2 Browser tests (`tests/day-night-glass.e2e.mjs`): glass-material "Both sets in the page" (the pair on every pane and on every `.pc`; no inline `--base` or `--fallback`), "Lamps by night", "The hue ink in the page", "Night at load", "The look changes while the loop is held", "Panes off screen" (the look set through `window.__look`), "Printing", "WebGL unavailable, by night" (the `.pc` ground included); day-night "No JavaScript, dark device" (the cards and the hue ink). The count of contexts is not asserted here: "exactly one context draws the panes" is, and "Never more than two" waits for 9.2
+- [ ] 5.3 A night pass for glass-material "Card text across the loop" (`tests/glass-home.e2e.mjs`) and for the cards' contrast on /projects (`tests/inner-projects.e2e.mjs`); stone-projects-index "One context, and only what shows" reworded to "exactly one context draws the panes"
+- [ ] 5.4 `glass.ts`: `night` on `GlassCard`, the starting values of design decision 4 for all ten lights and Finance Bot's phone band; `hueInk(card, look)`, `fallbackFor(card, look)`; `STONE_GROUND` from `looks.ts`. For the six lights without a mocked tune: start from the day tune, add a night tune only where "Lamps by night" or the contrast pass fails, and put a still of each (1440 and 390) in the report
+- [ ] 5.5 The components and layouts print `data-night`, `data-looks`, `--base-day`, `--base-night`, `--fallback-day`, `--fallback-night` (on every pane and on the `.pc` link, whose inline `--base` goes, as do the panes'), and `--hue-day`, `--hue-night` with the class `hue-ink`
+- [ ] 5.6 `panes.js`: both sets parsed at mount, the set by `data-look`, a full redraw on `lookchange` (also while held), print by day, `__glass.look`
+- [ ] 5.7 Run all test commands and the day baseline
+
+## 6. The footer and the toggle (worktree B, port 4323)
+
+Owns: `src/components/overzicht/Foot.astro`, `src/config/home.ts`, `src/styles/day-night.css`,
+`src/scripts/day-night/toggle/toggle.js`, `src/scripts/day-night/look.js`,
+`src/layouts/OverzichtLayout.astro` (the stylesheet import only),
+`tests/day-night-toggle.test.mjs`, `tests/day-night-footer.e2e.mjs`, `tests/glass-chrome.e2e.mjs`.
+
+- [ ] 6.1 Browser tests (`tests/day-night-footer.e2e.mjs`). Placement and switch: day-night "Desktop", "Phone", "The light takes no clicks", "In the HTML" (the switch), "Keyboard and name", "Forced colours", "Before the drawing code arrives", "Mounting moves nothing". The same toggle: "The same motion" (all five gestures), "The same pixels", "The same toggle, whole", "Waking from rest", "Every density" (ratios 1, 1.5, 2, 2.625, 3; one context each). Its ground: "The ground at the stage's edge", "No edge", "No ground of its own". Still: "A still flip", "A drag does not move the knob", "Reduced motion switched on mid-flight". Loading: "Not at first load", "The context comes and goes", "Without an observer", "Nothing drawn at rest", "Without WebGL", the page half of "The harness stayed behind". Choice and look, on an instant turn: "The stored value after a flip", "Flipping back stores day", the flip half of "Storage that throws", "After a flip" (the metas), "A slow drag across the middle and back", "Released short of the middle", "Released past the middle", "Caught mid-flight", "A second click mid-flight", "A change from outside ends a drag". stone-homepage "Stone chrome everywhere" with the footer's switch (`tests/glass-chrome.e2e.mjs`)
+- [ ] 6.2 Unit tests (`tests/day-night-toggle.test.mjs`): day-night "The page light is the study's near glow" (against `pageColorWith`, 1e-6; the fade is 1 within 60 px of the track and 0 at the stage's edge), "The same constants", "One writer"; the module's first three lines equal the approved credit
+- [ ] 6.3 `home.ts`: `footer.switch`, the value Ezra picked (recommended "Dark mode"); `Foot.astro`: the markup of design decision 8, the line first, the switch last
+- [ ] 6.4 `day-night.css`: the footer's two layouts (one row above 760 px; at 760 px and below the toggle on the left gutter with the line under it, 40 px between), the stage 535 by 392 px and transparent, the well, knob and face from the study's `style.css` under the prefix `dn-` and reading no site token but the focus ring's ink, the CSS still for the time before mount, the ink focus ring, the forced-colours outline, hidden without the class `js`
+- [ ] 6.5 `toggle.js` from the study's `main.js`: the credit header verbatim; the constants unchanged; `mount(root, { look, onChoose, onTurn })`, `dispose`; the harness gone; `onChoose` where `main.js` set `aria-checked`; `onTurn` at 76 ms on a timed switch from rest and at each crossing of the colour's midpoint otherwise; rest for every `lookchange` whose source is not `switch`; the loop stopped at rest and woken without a skipped step; the draw key on the stage's place in the document; the three fields through one WebGL canvas with 2D copies; the page light over the site's ground (shader and per-pixel twin); the still state for reduced motion and no WebGL; a fresh size on a change of device pixel ratio; `window.__toggle`. Compare the CSS still with the first canvas frame; if they differ visibly, cross-fade the canvases in over 120 ms
+- [ ] 6.6 `look.js`: the answers to `onChoose` (`setChoice`, stored) and `onTurn` (`setLook`, source `switch`, instant for now); import `toggle.js` when the footer comes within one viewport height and not before `load`, by observer and by the scroll check; hand the switch over at mount; the context released beyond two viewport heights, by the same two means
+- [ ] 6.7 `npm run build`: report the toggle chunk's size, and confirm no page requests it at first load
+- [ ] 6.8 Run all test commands and the day baseline
+
+## 7. The name by night (worktree A, port 4322)
+
+Owns: `src/components/stone/Hero.astro`, `src/scripts/glass/arrival.js`,
+`src/scripts/glass/arrival-model.js`, `tests/day-night-hero.e2e.mjs`, `tests/glass-hero.test.mjs`,
+`tests/glass-hero.e2e.mjs`.
+
+- [ ] 7.1 Tests: stone-homepage "Stone-grey, not white", "Lit from below, more than by day", "Still, with reduced motion", "Lamps off", "The stone under the cards", "Never white" (`tests/day-night-hero.e2e.mjs`); `loopAmounts(card, 'night')` and the night gain of at least 1.25 (`tests/glass-hero.test.mjs`); a night pass for "The name stays readable" and the reworded "Motion off" (by day) in `tests/glass-hero.e2e.mjs`
+- [ ] 7.2 `arrival-model.js`: the night amounts and gain; `arrival.js`: the look read from `data-look` and on `lookchange`, the still light under reduced motion by night; the layers' night strengths set against "Never white" and 4.5:1, starting from the mock
+- [ ] 7.3 `Hero.astro`: `--name-ink`, `data-amount-night`, the `::after` kept under reduced motion by night, the cards' shadow in their own light's colour above 760 px
+- [ ] 7.4 Run all test commands and the day baseline
+
+## 8. The fade: the site turns with the toggle (worktree B, port 4323)
+
+Owns: `src/styles/stone.css` (the turning rule only), `src/scripts/day-night/look.js` (the
+`turn` path only), `src/scripts/glass/panes.js` (the cross-over only),
+`tests/day-night-turn.test.mjs`, `tests/day-night-turn.live.e2e.mjs`. It does not touch
+`toggle.js`.
+
+- [ ] 8.1 Tests: day-night "One clock"; a unit test that the turning rule's selector is wrapped in `:where()` and excludes `[data-day-night]` and what is inside it (`tests/day-night-turn.test.mjs`); "A click, on a hand-driven clock", "The toggle is left out of the fade", "The glass turns too", "Too slow to fade" (`tests/day-night-turn.live.e2e.mjs`)
+- [ ] 8.2 `look.js`: `turn: true` adds the class `look-turning` for `--look-turn`; instant under reduced motion and when `__look.slow` is set; each turn's frames counted, more than two dropped (or `__glass.slow`) sets `__look.slow`
+- [ ] 8.3 `stone.css`: the turning rule of design decision 9 (no specificity, the toggle left out, no `opacity`); `panes.js`: panes on screen cross over in the same time, the others drawn once
+- [ ] 8.4 Run all test commands and the day baseline
+
+## 9. The whole site, both looks (main checkout, port 4321)
+
+Owns: `tests/day-night-glass.e2e.mjs`, `tests/day-night-look.e2e.mjs` (the two switches named in 9.1).
+
+- [ ] 9.1 Run the full unit and browser suites; every existing contrast scenario passes in both looks. Switch day-night "Two tabs" and glass-material "Panes off screen" from `window.__look` to a real flip of the switch
+- [ ] 9.2 glass-material "Never more than two" in full (homepage and /projects, both widths, scrolling down and back) in `tests/day-night-glass.e2e.mjs`
+- [ ] 9.3 Measure the turn on a long post (`/blog/henk-watchdog`) and on /projects at 390x844 with 4x CPU throttling: the frames dropped in the 118 ms, and whether `__look.slow` was set; report both
+- [ ] 9.4 `node scripts/generate-pdf.js` against the build: the same pages on a white ground as `main`'s PDF
+- [ ] 9.5 Run all test commands and the day baseline
+
+## 10. Ezra's eye (main checkout, port 4321)
+
+Owns: nothing new; changes Ezra asks for go to the group that owns the file, tests first.
+
+- [ ] 10.1 `/verify-visual` by day and by night at 390x844 and 1440x900 on `/`, `/projects`, `/projects/Henk`, `/blog`, `/blog/henk-watchdog`, `/resume`, `/contact`: each still set beside its picture (`01`, `02`, `03`, `04`, `05`, `07`)
+- [ ] 10.2 The toggle at device pixel ratios 1, 1.5, 2, 2.625 and 3, at rest in both looks and mid-flip, beside the study at the same moments; once in forced-colours mode
+- [ ] 10.3 Show Ezra: the window glows' night tunes and anything else that moved from the pictures for contrast (4.6); the six lights' night tunes (5.4); the toggle's day glow on stone; the switch's name in place
+- [ ] 10.4 Run all test commands
+
+## 11. Documents (main checkout, port 4321)
+
+Owns: `README.md`, `design-brief.md`, `design-tokens.json`, `tests/day-night-docs.test.mjs`.
+
+- [ ] 11.1 Unit tests (`tests/day-night-docs.test.mjs`): day-night "Both credits, word for word" (the README half), "Tokens match the stylesheet", "The brief and the README"
+- [ ] 11.2 `design-tokens.json`: rewritten to the design-brief skill's schema, version 2 (`~/.claude-config/skills/design-brief/references/token-schema.json`; a guard hook blocks reading that file from the shell, so read it with the Read tool), every colour token of both blocks, values taken from `stone.css`
+- [ ] 11.3 `design-brief.md`: rewritten from the site as built (stone, ink, glass, two looks; `stone.css` as the source), ending with "Evidence manifest": the six chosen pictures and the excluded looks B ("Lit windows") and C ("Far lights")
+- [ ] 11.4 `README.md`: the approved line under "Features", verbatim; the "Stack" table's styling row (the three stylesheets, both looks); the project structure and the test section where they name files
+- [ ] 11.5 Run all test commands
+
+## 12. Archive and pull request (main checkout)
+
+Owns: `openspec/` through the CLI only.
+
+- [ ] 12.1 `openspec validate day-night --strict`; then `openspec archive day-night --yes` on the branch (it merges the deltas into `openspec/specs/`; no hand edits, no second sync); commit
+- [ ] 12.2 Before the pull request: `adversarial-review --base main` through the Codex companion, focus on the boot script, storage and the WebGL context's release; report what it found and what was done with it
+- [ ] 12.3 Open the pull request only on Ezra's word; nothing is pushed or merged without it (every push to `main` deploys)
+- [ ] 12.4 After it ships, in the reference library (another repository): `items/threads-02-Dfc8MwfgnRD/item.json` gets `"status": "used"`, this site in `used_by`, and a `status_evidence` line naming the merged pull request
