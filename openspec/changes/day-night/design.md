@@ -146,13 +146,14 @@ The token names are a contract between task groups 4 to 8:
 | `--glass-ink-text` (was `#3a3632`) | `#3a3632` | `#DDD7CD` | night.css |
 | `--glass-ink-2` (was `#4a453f`) | `#4a453f` | `#B8B0A4` | night.css |
 | `--glass-ink-quiet` | `#5C5650` | `#B8B0A4` | night.css |
-| `--glass-ink-red` | `#8F3320` | `#F2937C` | night.css |
+| `--glass-ink-red` | `#8F3320` | `#E8B5A5` | night.css's `#F2937C`, paled halfway to `#DDD7CD` (decision 13, built) |
 | `--glass-line` (was `#6b645c`) | `#6b645c` | `#8A8278` | not in the mock; computed, 4.5:1 on the ground, 4.2:1 on night glass |
 | `--glass-body` | `rgb(250 248 244 / .42)` | `rgb(46 42 38 / .46)` | night.css |
 | `--glass-body-thin` (project windows) | `rgb(250 248 244 / .32)` | `rgb(46 42 38 / .38)` | night.css (alpha minus .08) |
 | `--glass-body-solid` (dialog panel) | `rgb(250 248 244 / .82)` | `rgb(46 42 38 / .9)` | not in the mock; chosen |
 | `--veil` (dialog backdrop) | `rgb(238 234 227 / .6)` | `rgb(29 27 25 / .6)` | the ground |
 | `--grain` (grain opacity) | `.55` | `.08` | half of night.css's `.16` (decision 13, measured) |
+| `--page-light-near`, `--page-light-deep` (the head light of /blog and /resume) | `.42`, `.3` | `.34`, `.24` | not in the mock; dimmed until `--stone-ink-2` holds 4.5:1 over it (decision 13, built) |
 | `--look-turn` | `118ms` | same | the toggle's `TIMING.theme.dur` |
 
 The remaining literals are alpha families (white rims and sheens, warm shadows
@@ -621,6 +622,30 @@ The order, which the specs fix (`glass-material`, "Every text on glass reads at 
 
 Ezra confirmed this order from picture 08 and, with the grain's step before it, from picture 09
 (16 December 2026).
+
+**Built, 16 December 2026** (group 4; picture `11-night-windows-built.png`; every number measured
+in the build at 1440 and 390 by the browser tests):
+
+- Step 1 carried every window but the terminal. Two glows went deeper than the table: `flame`
+  to 92% of its start (`124 34 20`, `148 114 56`, `139 93 68`: ANNA's bubble rim measured 4.49)
+  and `herdr` to `74 64 76`, `47 31 50`. Lowest quiet ink per glow: flame 4.74, henk 4.75,
+  sandbox 4.79, bible 6.01, dusk 5.90, finance 4.94, herdr 4.57, moss 5.35.
+- Step 2 was not needed: no glass body rose.
+- Step 3, one ink: `--glass-ink-red` is `#E8B5A5`. The pictures' `#F2937C` measured 3.68 on
+  bible-tui's highlighted verse; a fainter highlight (white at .04 in place of .09) still left it
+  at 4.1, and a deeper glow moved it by 0.13. `#E8B5A5` measures 4.61 there, 7.0 in the terminal
+  and 7.6 on the contact form's error.
+- The terminal by night is not settled here: its reflection panes still draw the day's lit
+  grounds until group 5 gives the cards their night sets. Its night measurements sit in `todo`
+  subtests that group 5 removes (`tests/glass-home.e2e.mjs`, `tests/day-night-tokens.e2e.mjs`),
+  as do the hue inks'.
+- Not on glass, but the same rule (lights first, inks last): over the head light of /resume the
+  approved second ink `#C7C1B7` measured 4.22 (390) and 4.41 (1440). The light is dimmer by night
+  (`--page-light-near` .34, `--page-light-deep` .24, from .42 and .3) and the ink stays the
+  approved one.
+- Night values the pictures do not cover, chosen in the build: the pointer's glint white at .05
+  (at .14 ANNA's text fell under 4.5 beneath a resting pointer), the settled dot and the home bar
+  `184 176 164` at .5 and .45, a raised row white at .04.
 
 - Rejected: one global strength for all glows (the mock's `--n-glow`). The terminal's glow needs
   12% off, the sandbox's 60%; one number would dim the terminal for the sandbox's sake.

@@ -46,6 +46,9 @@ builder sees another's half-written files, index or dev server:
   columns of the frosted windows one device pixel over (found on 16 December 2026; the site's code
   is not the cause). A group in a worktree therefore skips it, and the coordinator runs it in the
   main checkout after each merge; a group working alone in the main checkout runs it itself.
+  Since group 4 a pixel counts as moved only when it is off in each of eight fresh shots: with
+  every day value unchanged, the larger stylesheet alone made a second rendering of the cards'
+  edge rows turn up on an idle machine in three runs of four.
 
 ## Rules for every group
 
@@ -115,17 +118,18 @@ and `src/components/diagrams/{HenkFlow,SandboxArchitecture}.astro` (style blocks
 frontmatter or markup), `src/components/stone/GlassWindow.astro` (whole),
 `src/config/glass.ts` (`WindowGlow`, `windowGlows` and `glowBackground` only),
 `tests/day-night-tokens.test.mjs`, `tests/day-night-tokens.e2e.mjs`,
-`tests/day-night-look.e2e.mjs` (the `todo`s only), `tests/glass-ink.test.mjs`,
+`tests/day-night-look.e2e.mjs` (the `todo`s only), `tests/glass-chrome.e2e.mjs` (the `todo`s on
+the night body ground in "Dark device" only), `tests/glass-ink.test.mjs`,
 `tests/glass-home.test.mjs`, `tests/glass-home.e2e.mjs`, `tests/inner-site.e2e.mjs`,
 `tests/inner-contact.e2e.mjs`.
 
-- [ ] 4.1 Unit tests (`tests/day-night-tokens.test.mjs`): day-night "The blocks agree", "No literal colours outside the tokens" (with its allow-list and a reason per entry), "The grounds agree with config", "The palette, as numbers"; glass-material "The tokens are opaque and defined once" (rewrite the existing test in `tests/glass-ink.test.mjs` to the new wording: four inks, once per look), "Night glows, in config", "The dials stay in their bounds"; the existing glow test in `tests/glass-home.test.mjs` keeps its day assertions. The list the literal scan prints is the group's worklist. Remove the `todo`s 2.2 left
-- [ ] 4.2 Browser tests (`tests/day-night-tokens.e2e.mjs`): day-night "Text on stone, measured in both looks", "Focus is visible in both looks" (the switch's stop is 6.1), "A page printed by night", "No JavaScript, dark device" (the token and glow half); glass-material "A dark body, still glass", "No day wash left inside", "The dialog by night", "The day's glass did not move"; stone-blog "Code by night"; stone-resume "Print by night"
-- [ ] 4.3 Give the existing measured tests a night pass in the same page: glass-material "Window text, measured" and "No colour panels" (`tests/glass-home.e2e.mjs`), stone-inner-pages "Every text on inner-page glass" (`tests/inner-site.e2e.mjs`), stone-contact "Measured" and "Focus" (`tests/inner-contact.e2e.mjs`)
-- [ ] 4.4 `stone.css`: the day block, the night block and its copy for pages without JavaScript, inside `@media screen`, with the names and starting values of design decision 3; `color-scheme` per look; the look-switch rules for `[data-looks]` (`--base`, `--fallback`), `.hue-ink` and `[data-glow]` (group 5 fills the cards' inline values); `--look-turn`. `overzicht.css`: its literal tokens move to `stone.css`, its two `color-scheme: light` lines go
-- [ ] 4.5 Replace every literal the scan lists with a token, file by file; day values unchanged. Run the day baseline after each file
-- [ ] 4.6 Night contrast, in the order of design decision 13 and no other: (0) `--grain` is `.08` by night (set in 4.4) and is not turned further; (1) `glass.ts`: `night` on every window glow, starting from the table's colours; `glowBackground(glow, look)`; `GlassWindow.astro` prints `--glow-day` and `--glow-night` in place of the inline `background`. Tune each glow until "Window text, measured" and "Every text on inner-page glass" pass by night with the glass at 46% and 38%. (2) Only for a window where a glow would have to go so deep that it stops reading as a lamp: raise that glass body, never past 60% (52% for the projects' windows). (3) Only then an ink. Put in the report, for Ezra: per glow the final night colours, each window's measured minimum for the main, the quiet and the red ink, any body that rose and why, and a still of each window at 1440 and 390 beside picture `02`
-- [ ] 4.7 Run all test commands and the day baseline
+- [x] 4.1 Unit tests (`tests/day-night-tokens.test.mjs`): day-night "The blocks agree", "No literal colours outside the tokens" (with its allow-list and a reason per entry), "The grounds agree with config", "The palette, as numbers"; glass-material "The tokens are opaque and defined once" (rewrite the existing test in `tests/glass-ink.test.mjs` to the new wording: four inks, once per look), "Night glows, in config", "The dials stay in their bounds"; the existing glow test in `tests/glass-home.test.mjs` keeps its day assertions. The list the literal scan prints is the group's worklist. Remove the `todo`s 2.2 left
+- [x] 4.2 Browser tests (`tests/day-night-tokens.e2e.mjs`): day-night "Text on stone, measured in both looks", "Focus is visible in both looks" (the switch's stop is 6.1), "A page printed by night", "No JavaScript, dark device" (the token and glow half); glass-material "A dark body, still glass", "No day wash left inside", "The dialog by night", "The day's glass did not move"; stone-blog "Code by night"; stone-resume "Print by night"
+- [x] 4.3 Give the existing measured tests a night pass in the same page: glass-material "Window text, measured" and "No colour panels" (`tests/glass-home.e2e.mjs`), stone-inner-pages "Every text on inner-page glass" (`tests/inner-site.e2e.mjs`), stone-contact "Measured" and "Focus" (`tests/inner-contact.e2e.mjs`)
+- [x] 4.4 `stone.css`: the day block, the night block and its copy for pages without JavaScript, inside `@media screen`, with the names and starting values of design decision 3; `color-scheme` per look; the look-switch rules for `[data-looks]` (`--base`, `--fallback`), `.hue-ink` and `[data-glow]` (group 5 fills the cards' inline values); `--look-turn`. `overzicht.css`: its literal tokens move to `stone.css`, its two `color-scheme: light` lines go
+- [x] 4.5 Replace every literal the scan lists with a token, file by file; day values unchanged. Run the day baseline after each file
+- [x] 4.6 Night contrast, in the order of design decision 13 and no other: (0) `--grain` is `.08` by night (set in 4.4) and is not turned further; (1) `glass.ts`: `night` on every window glow, starting from the table's colours; `glowBackground(glow, look)`; `GlassWindow.astro` prints `--glow-day` and `--glow-night` in place of the inline `background`. Tune each glow until "Window text, measured" and "Every text on inner-page glass" pass by night with the glass at 46% and 38%. (2) Only for a window where a glow would have to go so deep that it stops reading as a lamp: raise that glass body, never past 60% (52% for the projects' windows). (3) Only then an ink. Put in the report, for Ezra: per glow the final night colours, each window's measured minimum for the main, the quiet and the red ink, any body that rose and why, and a still of each window at 1440 and 390 beside picture `02`
+- [x] 4.7 Run all test commands and the day baseline
 
 ## 5. The lights by night (worktree A, port 4322)
 
@@ -134,7 +138,8 @@ Owns: `src/config/glass.ts` (everything but the window glows), `src/scripts/glas
 `src/components/stone/Projects.astro`, `src/layouts/ProjectLayout.astro`,
 `src/layouts/BlogLayout.astro`, `src/pages/projects/index.astro`,
 `tests/day-night-glass.test.mjs`, `tests/day-night-glass.e2e.mjs`, `tests/glass-home.e2e.mjs`,
-`tests/inner-projects.e2e.mjs`.
+`tests/inner-projects.e2e.mjs`, `tests/day-night-tokens.e2e.mjs` (the `todo`s group 4 left for the
+terminal's reflection and the hue inks only).
 
 - [ ] 5.1 Unit tests (`tests/day-night-glass.test.mjs`): glass-material "Every light has both sets" (the day values against a table recorded in the test from `main`), "The hue ink in both looks" (HSL hue); `fallbackFor(card, 'night')` builds from the night set
 - [ ] 5.2 Browser tests (`tests/day-night-glass.e2e.mjs`): glass-material "Both sets in the page" (the pair on every pane and on every `.pc`; no inline `--base` or `--fallback`), "Lamps by night", "The hue ink in the page", "Night at load", "The look changes while the loop is held", "Panes off screen" (the look set through `window.__look`), "Printing", "WebGL unavailable, by night" (the `.pc` ground included); day-night "No JavaScript, dark device" (the cards and the hue ink). The count of contexts is not asserted here: "exactly one context draws the panes" is, and "Never more than two" waits for 9.2
@@ -142,7 +147,8 @@ Owns: `src/config/glass.ts` (everything but the window glows), `src/scripts/glas
 - [ ] 5.4 `glass.ts`: `night` on `GlassCard`, the starting values of design decision 4 for all ten lights and Finance Bot's phone band; `hueInk(card, look)`, `fallbackFor(card, look)`; `STONE_GROUND` from `looks.ts`. For the six lights without a mocked tune: start from the day tune, add a night tune only where "Lamps by night" or the contrast pass fails, and put a still of each (1440 and 390) in the report
 - [ ] 5.5 The components and layouts print `data-night`, `data-looks`, `--base-day`, `--base-night`, `--fallback-day`, `--fallback-night` (on every pane and on the `.pc` link, whose inline `--base` goes, as do the panes'), and `--hue-day`, `--hue-night` with the class `hue-ink`
 - [ ] 5.6 `panes.js`: both sets parsed at mount, the set by `data-look`, a full redraw on `lookchange` (also while held), print by day, `__glass.look`
-- [ ] 5.7 Run all test commands and the day baseline
+- [ ] 5.7 Remove the `todo`s group 4 left: "the terminal by night" (`tests/glass-home.e2e.mjs`), "the terminal's reflection by night" and "the hue inks by night" (`tests/day-night-tokens.e2e.mjs`); the terminal's dim text, commands and errors must then measure 4.5:1 by night (with the panes hidden they measured 4.66 and more). The cards' text on /projects (`.pc`), left out of "Text on stone" by group 4, is covered by 5.3
+- [ ] 5.8 Run all test commands and the day baseline
 
 ## 6. The footer and the toggle (worktree B, port 4323)
 
