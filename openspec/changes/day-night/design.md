@@ -206,6 +206,30 @@ The mock's rule of thumb for lights it did not tune (ground `44 40 36` plus 1.2 
 ground's offset from stone) is rejected: it gives Encrypted Chat TUI and herdr-android grounds
 that lean red under violet lights.
 
+**Built, 17 December 2026** (group 5; pictures `12-lamps-desktop.png`, `13-lamps-phone.png`):
+
+- All six failed the /projects contrast pass with their day tune (pale text over a bright halo),
+  so each got a night tune. Finance Bot: haze `50 120 74` at .45, crest `80 170 110`, jade
+  `24 96 50`. bible-tui: halo `214 130 50` at .5. pytaiga-mcp: `90 170 155` over `26 90 90`.
+  Encrypted Chat TUI: halo `130 110 180` at .45. herdr-android: `170 120 180` over `100 60 110`.
+  This site: ANNA's mocked halo, `222 104 44` at .5. The grounds and washes are the table's.
+- On a phone (/projects at 760 px and below) every band sits lower by night, in the space the
+  text leaves under it: dark text read over the lit band by day, pale text does not. The drop is
+  60 study px; Claude Sandbox (dy 130, k 1.25) and Homelab (dy 112) sit lower still. The day
+  places did not move.
+- Finance Bot's phone band by night keeps the common drop, and its gradient is turned over: dark
+  at the top, under the text, lit from the card's foot up (`28 50 34` to `90 180 120`, g0 112,
+  g1 172). With the band simply dropped (dy 152) the mist's rise and fall took the light out of
+  the card for half the loop and at the still moment (rise 18). "Lamps by night" therefore also
+  holds every card's pane at 90 levels at each of the 20 moments and at t = 2.4; the terminal's
+  reflections stay on the brightest-over-the-loop rule (they dip to 56 at 1440).
+- Lamp rise over the night ground, lowest over the loop: at 1440 never under 109 (pytaiga-mcp);
+  at 390 never under 97 (pytaiga-mcp), Finance Bot 136. Lowest card text at 390 on Finance Bot:
+  6.2:1. The terminal by night: main ink 7.82, commands 8.11, quiet ink 4.87, red 6.96.
+- `night` is optional in the type because the `benched` lights, drawn nowhere, have none;
+  `lightSet(card, 'night')` throws for a drawn light without one. A band's night drop also moves
+  each layer's `g0` and `g1`, which `model.js` writes after the move.
+
 In the page each pane keeps its day attributes (`data-base`, `data-tune`, `data-wash`,
 `data-distance`), so every existing test still reads them, and gains `data-night` (one JSON
 value) and the inline properties `--base-day`, `--base-night`, `--fallback-day`,
@@ -355,11 +379,14 @@ How "unchanged" is protected, in order of strength:
 7. A live test that the loop sleeps at rest and wakes without skipping.
 8. Ezra's eye, side by side, in task 10.
 
-Not determined: whether the study's rim and far-rim canvases reach zero alpha at their own edge
-(60 px beyond the track). The study never shows that edge against a foreign ground. Task 1.2
-measures the outer ring of every rim fixture; "Nothing at the canvases' edges" holds it at one
-level. If the study itself fails it, the group stops and reports: only a vendored file could
-fix it, and that is Ezra's call.
+Measured in task 1.2 (the study never shows the canvases' own edge, 60 px beyond the track,
+against a foreign ground): the rim canvases end at alpha 0. The far-rim canvases do not: 2 levels
+by night at rest (at 1x, 2x and 3x), 3 in one frame of the flip (2x, day, 250 ms), 1 in two
+others, 0 by day at rest. On the night ground that is a step of 1 to 3 levels of 255 at the
+canvas edge, 120 device px from the track; on the day ground at most 1. Only a vendored file
+could bring it to zero. Decided by Ezra, 17 December 2026: the toggle stays unchanged and
+"Nothing at the canvases' edges" allows a far-rim canvas 3 levels (a rim canvas still 1). The
+site's own "No edge" rule for the page lights allows 4. Whether it shows is looked at in group 10.
 
 - Rejected: adding vitest. A new dependency is Ezra's call, and it would be a second test runner
   for one feature.
@@ -716,7 +743,6 @@ Not determined, each with what settles it:
 - Night tunes for the six lights the mock did not tune: task 5.4 (drawn, tested, looked at).
 - The final night tune of each window glow and whether any glass body must rise: measured in
   task 4.6, starting from decision 13's table.
-- Whether the study's rim canvases reach zero alpha at their edge: task 1.2.
 - The toggle's shipped size: the study has no build output; `npm run build` in task 6.7 reports
   the chunk. (The brief's "59 kB" could not be checked.)
 - Whether the CSS still matches the first canvas frame: task 6.5.

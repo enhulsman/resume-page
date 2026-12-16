@@ -86,6 +86,7 @@ Every ribbed light in `src/config/glass.ts` (each of `glassCards`, each `project
 - **GIVEN** the homepage at 1440x900 and /projects at 1440x900 and 390x844 by night
 - **WHEN** the light is drawn at 20 evenly spaced moments of the loop with `__glass.at(t)` and every lit pane's canvas is read
 - **THEN** for every lit pane the brightest pixel over those moments is at least 90 levels above the pane's night ground in some channel, and at every moment a pixel in the pane's top-left corner region (where no light falls) has every channel under 110
+- **AND** for every lit pane that sits in a card (the homepage's four and every /projects card; not the terminal's reflections) the brightest pixel is at least 90 levels above the ground at each of those moments and at the still moment (t = 2.4, what reduced motion and the slow-device guard show), so no card is dark for part of its loop
 
 #### Scenario: The hue ink in both looks
 - **GIVEN** `hueInk` and the four hero cards in a unit test

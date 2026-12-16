@@ -139,16 +139,19 @@ Owns: `src/config/glass.ts` (everything but the window glows), `src/scripts/glas
 `src/layouts/BlogLayout.astro`, `src/pages/projects/index.astro`,
 `tests/day-night-glass.test.mjs`, `tests/day-night-glass.e2e.mjs`, `tests/glass-home.e2e.mjs`,
 `tests/inner-projects.e2e.mjs`, `tests/day-night-tokens.e2e.mjs` (the `todo`s group 4 left for the
-terminal's reflection and the hue inks only).
+terminal's reflection and the hue inks only). Added while building: `src/components/stone/Article.astro`
+(the `hue` prop and the index span only: its inline colour kept the night hue ink out) and
+`tests/inner-projects.live.e2e.mjs` (the title and message of "One context, and only what shows"
+only: 5.3's rewording lives there).
 
-- [ ] 5.1 Unit tests (`tests/day-night-glass.test.mjs`): glass-material "Every light has both sets" (the day values against a table recorded in the test from `main`), "The hue ink in both looks" (HSL hue); `fallbackFor(card, 'night')` builds from the night set
-- [ ] 5.2 Browser tests (`tests/day-night-glass.e2e.mjs`): glass-material "Both sets in the page" (the pair on every pane and on every `.pc`; no inline `--base` or `--fallback`), "Lamps by night", "The hue ink in the page", "Night at load", "The look changes while the loop is held", "Panes off screen" (the look set through `window.__look`), "Printing", "WebGL unavailable, by night" (the `.pc` ground included); day-night "No JavaScript, dark device" (the cards and the hue ink). The count of contexts is not asserted here: "exactly one context draws the panes" is, and "Never more than two" waits for 9.2
-- [ ] 5.3 A night pass for glass-material "Card text across the loop" (`tests/glass-home.e2e.mjs`) and for the cards' contrast on /projects (`tests/inner-projects.e2e.mjs`); stone-projects-index "One context, and only what shows" reworded to "exactly one context draws the panes"
-- [ ] 5.4 `glass.ts`: `night` on `GlassCard`, the starting values of design decision 4 for all ten lights and Finance Bot's phone band; `hueInk(card, look)`, `fallbackFor(card, look)`; `STONE_GROUND` from `looks.ts`. For the six lights without a mocked tune: start from the day tune, add a night tune only where "Lamps by night" or the contrast pass fails, and put a still of each (1440 and 390) in the report
-- [ ] 5.5 The components and layouts print `data-night`, `data-looks`, `--base-day`, `--base-night`, `--fallback-day`, `--fallback-night` (on every pane and on the `.pc` link, whose inline `--base` goes, as do the panes'), and `--hue-day`, `--hue-night` with the class `hue-ink`
-- [ ] 5.6 `panes.js`: both sets parsed at mount, the set by `data-look`, a full redraw on `lookchange` (also while held), print by day, `__glass.look`
-- [ ] 5.7 Remove the `todo`s group 4 left: "the terminal by night" (`tests/glass-home.e2e.mjs`), "the terminal's reflection by night" and "the hue inks by night" (`tests/day-night-tokens.e2e.mjs`); the terminal's dim text, commands and errors must then measure 4.5:1 by night (with the panes hidden they measured 4.66 and more). The cards' text on /projects (`.pc`), left out of "Text on stone" by group 4, is covered by 5.3
-- [ ] 5.8 Run all test commands and the day baseline
+- [x] 5.1 Unit tests (`tests/day-night-glass.test.mjs`): glass-material "Every light has both sets" (the day values against a table recorded in the test from `main`), "The hue ink in both looks" (HSL hue); `fallbackFor(card, 'night')` builds from the night set
+- [x] 5.2 Browser tests (`tests/day-night-glass.e2e.mjs`): glass-material "Both sets in the page" (the pair on every pane and on every `.pc`; no inline `--base` or `--fallback`), "Lamps by night", "The hue ink in the page", "Night at load", "The look changes while the loop is held", "Panes off screen" (the look set through `window.__look`), "Printing", "WebGL unavailable, by night" (the `.pc` ground included); day-night "No JavaScript, dark device" (the cards and the hue ink). The count of contexts is not asserted here: "exactly one context draws the panes" is, and "Never more than two" waits for 9.2
+- [x] 5.3 A night pass for glass-material "Card text across the loop" (`tests/glass-home.e2e.mjs`) and for the cards' contrast on /projects (`tests/inner-projects.e2e.mjs`); stone-projects-index "One context, and only what shows" reworded to "exactly one context draws the panes"
+- [x] 5.4 `glass.ts`: `night` on `GlassCard`, the starting values of design decision 4 for all ten lights and Finance Bot's phone band; `hueInk(card, look)`, `fallbackFor(card, look)`; `STONE_GROUND` from `looks.ts`. For the six lights without a mocked tune: start from the day tune, add a night tune only where "Lamps by night" or the contrast pass fails, and put a still of each (1440 and 390) in the report
+- [x] 5.5 The components and layouts print `data-night`, `data-looks`, `--base-day`, `--base-night`, `--fallback-day`, `--fallback-night` (on every pane and on the `.pc` link, whose inline `--base` goes, as do the panes'), and `--hue-day`, `--hue-night` with the class `hue-ink`
+- [x] 5.6 `panes.js`: both sets parsed at mount, the set by `data-look`, a full redraw on `lookchange` (also while held), print by day, `__glass.look`
+- [x] 5.7 Remove the `todo`s group 4 left: "the terminal by night" (`tests/glass-home.e2e.mjs`), "the terminal's reflection by night" and "the hue inks by night" (`tests/day-night-tokens.e2e.mjs`); the terminal's dim text, commands and errors must then measure 4.5:1 by night (with the panes hidden they measured 4.66 and more). The cards' text on /projects (`.pc`), left out of "Text on stone" by group 4, is covered by 5.3
+- [x] 5.8 Run all test commands and the day baseline
 
 ## 6. The footer and the toggle (worktree B, port 4323)
 

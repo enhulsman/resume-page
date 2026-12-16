@@ -257,7 +257,7 @@ The toggle SHALL be the finished study (`studies/02-toggle`, commit `4f49c0a`), 
 #### Scenario: Nothing at the canvases' edges
 - **GIVEN** the rim and far-rim canvas fixtures in a unit test
 - **WHEN** the outermost ring of pixels of each is read
-- **THEN** every one has an alpha of at most 1 level
+- **THEN** every one has an alpha of at most 1 level on a rim canvas and of at most 3 levels on a far-rim canvas
 
 #### Scenario: Waking from rest
 - **GIVEN** `/` at 1440x900 by day, scrolled to the bottom, the toggle ready, at rest for at least 60 animation frames (no reduced motion)
