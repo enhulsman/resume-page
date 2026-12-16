@@ -9,8 +9,15 @@
 // Each shot: `?t=2.4` (the light held still), reduced motion, 1440x900 and 390x844, Turnstile stubbed
 // and every other outside request aborted, lazy images loaded, `[data-day-night]` hidden by an
 // injected style (the toggle's light and shadow reach about 120 px above the footer), cut off at the
-// footer's top edge, captured in bands of 4000 px and joined, and captured again until two in a row
-// agree. Tolerance: 2 levels a channel. Every wait is on state, never a fixed sleep.
+// footer's top edge. Tolerance: 2 levels a channel. Every wait is on state, never a fixed sleep.
+//
+// The page is shot as a visitor sees it, one screen at a time: scrolled to each band, the band's
+// frames drawn, the viewport captured, the bands joined; the sticky bar is made relative first, so it
+// sits where it does at the top and is not repeated. Not a full-page capture: that makes Chromium
+// draw beyond the viewport, and a frosted window (backdrop-filter) that is not wholly on screen then
+// comes out in one of several renderings depending on the compositor's timing (the ANNA window on
+// /projects at 1440 and on / at 390: its edge columns, box shadow and frost up to 5 levels apart,
+// flipping with CPU load and with how long after load the capture runs, 2026-12-16).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,8 +32,6 @@ const WRITE = process.env.DAY_BASELINE_WRITE === '1';
 const ROUTES = [['/', 'home'], ['/projects', 'projects'], ['/blog', 'blog'], ['/resume', 'resume'], ['/contact', 'contact']];
 const SIZES = [[1440, 900], [390, 844]];
 const TOLERANCE = 2;
-const BAND = 4000; // CSS px per capture
-const SETTLE_TRIES = 4; // further captures at most, waiting for two equal ones
 const STUB = "window.turnstile={render:function(){return 'stub'},getResponse:function(){return ''},reset:function(){},remove:function(){}};if(window.onTurnstileLoad)window.onTurnstileLoad();";
 const HIDE = [
   'astro-dev-toolbar{display:none!important}',
@@ -48,36 +53,26 @@ async function shoot(page, path, width, height) {
   })));
   // the glass, where the page has it, fitted and drawn
   await page.waitForFunction(() => !window.__glass || window.__glassReady === true);
-  await page.evaluate(() => new Promise((r) => { let n = 10; const f = () => (--n ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); }));
+  // the bar sticks to the top as the page scrolls: relative, it stays where it is at the top
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll('body *')) if (getComputedStyle(el).position === 'sticky') el.style.setProperty('position', 'relative', 'important');
+  });
   const top = await page.evaluate(() => {
     const foot = document.querySelector('footer.foot') || [...document.querySelectorAll('footer')].pop();
     return foot ? Math.floor(foot.getBoundingClientRect().top + scrollY) : document.documentElement.scrollHeight;
   });
-  // Shot until two in a row are the same: under the software GL the frosted windows' edges and
-  // shadows settle a few frames after the page is drawn (up to 5 levels apart, 2026-12-16).
-  let prev = await capture(page, width, top);
-  for (let i = 0; i < SETTLE_TRIES; i++) {
-    const next = await capture(page, width, top);
-    if (next.data.equals(prev.data)) break;
-    prev = next;
+  const out = new PNG({ width, height: top });
+  for (let y = 0; y < top; y += height) {
+    // scrolled to the band (the last one as far as the page goes), and two frames drawn there
+    const sy = await page.evaluate((y) => {
+      scrollTo({ top: y, left: 0, behavior: 'instant' });
+      return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(scrollY))));
+    }, y);
+    const band = PNG.sync.read(await page.screenshot({ clip: { x: 0, y: y - sy, width, height: Math.min(height, top - y) }, animations: 'disabled', caret: 'hide' }));
+    if (band.width !== width) throw new Error(`a band ${band.width} px wide, not ${width}`);
+    band.data.copy(out.data, y * width * 4);
   }
-  return PNG.sync.write(prev);
-}
-
-/**
- * The page from its top to `top`, in bands: one capture taller than the software GL's largest texture
- * (8192 px) repeats the page's top below that line (seen on / at 390, 9142 px, 2026-12-16).
- */
-async function capture(page, width, top) {
-  const bands = [];
-  for (let y = 0; y < top; y += BAND) {
-    const png = await page.screenshot({ fullPage: true, clip: { x: 0, y, width, height: Math.min(BAND, top - y) }, animations: 'disabled', caret: 'hide' });
-    bands.push(PNG.sync.read(png));
-  }
-  const out = new PNG({ width: bands[0].width, height: bands.reduce((n, b) => n + b.height, 0) });
-  let at = 0;
-  for (const b of bands) { b.data.copy(out.data, at); at += b.data.length; }
-  return out;
+  return PNG.sync.write(out);
 }
 
 /** Pixels further than TOLERANCE apart in any channel, and the largest step. */
@@ -94,27 +89,33 @@ function compare(a, b) {
   return { over, max, first };
 }
 
-// One Chromium per route, not one per file (tests/lib/browser.mjs), and every shot of a route taken
-// before any is compared: in one shared browser the frosted windows' edges on / (390) and /projects
-// (1440) came out up to 4 levels apart depending on what the browser had done before (a save run
-// against a compare run, the same each time; fresh browsers agree to the level, 2026-12-16).
+/** One shot in a Chromium of its own: launched for it, sized before the page loads, closed after. */
+async function shootFresh(path, width, height) {
+  const browser = await chromium.launch({ args: SWIFTSHADER });
+  try {
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', colorScheme: 'light' });
+    await context.route(/^https?:\/\//, (route) => {
+      const url = route.request().url();
+      if (url.startsWith(BASE)) return route.continue();
+      if (url.startsWith('https://challenges.cloudflare.com/')) return route.fulfill({ contentType: 'application/javascript', body: STUB });
+      return route.abort();
+    });
+    return await shoot(await context.newPage(), path, width, height);
+  } finally {
+    await browser.close();
+  }
+}
+
+// A Chromium per shot, not one per file or per route (tests/lib/browser.mjs; tasks.md's one context
+// per route): with a page drawn before it in the same browser, the ANNA window's edge columns on
+// /projects and / at 390 came out in one of two renderings (up to 4 levels apart, about half the
+// runs, idle or loaded); a fresh browser gave the same picture on an idle machine. NOT YET STABLE:
+// with other browsers loading the machine the homepage's windows at 1440 come out in their other
+// rendering (edge columns, 4 levels; 2026-12-16). Every shot of a route is taken before any is compared.
 for (const [path, name] of ROUTES) {
   test(`the day look of ${path} did not move (1440x900, 390x844)`, { skip }, async () => {
-    const browser = await chromium.launch({ args: SWIFTSHADER });
     const shots = [];
-    try {
-      const context = await browser.newContext({ viewport: { width: SIZES[0][0], height: SIZES[0][1] }, reducedMotion: 'reduce', colorScheme: 'light' });
-      await context.route(/^https?:\/\//, (route) => {
-        const url = route.request().url();
-        if (url.startsWith(BASE)) return route.continue();
-        if (url.startsWith('https://challenges.cloudflare.com/')) return route.fulfill({ contentType: 'application/javascript', body: STUB });
-        return route.abort();
-      });
-      const page = await context.newPage();
-      for (const [w, h] of SIZES) shots.push([`${w}x${h}`, await shoot(page, path, w, h)]);
-    } finally {
-      await browser.close();
-    }
+    for (const [w, h] of SIZES) shots.push([`${w}x${h}`, await shootFresh(path, w, h)]);
     const problems = [];
     for (const [size, shot] of shots) {
       const file = join(DIR, `${name}-${size}.png`);

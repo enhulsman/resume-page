@@ -41,7 +41,11 @@ builder sees another's half-written files, index or dev server:
 - Browser: start `npx astro dev --host 127.0.0.1 --port $PORT` if the checkout has none running,
   then `BASE=http://127.0.0.1:$PORT npm run test:e2e`
 - Day baseline (local only; it skips without the variable):
-  `DAY_BASELINE=<dir outside the repo> BASE=http://127.0.0.1:$PORT node --test tests/day-night-baseline.e2e.mjs`
+  `DAY_BASELINE=<dir outside the repo> BASE=http://127.0.0.1:$PORT node --test tests/day-night-baseline.e2e.mjs`.
+  Only on an idle machine, never beside another browser job: under load Chromium draws the edge
+  columns of the frosted windows one device pixel over (found on 16 December 2026; the site's code
+  is not the cause). A group in a worktree therefore skips it, and the coordinator runs it in the
+  main checkout after each merge; a group working alone in the main checkout runs it itself.
 
 ## Rules for every group
 
