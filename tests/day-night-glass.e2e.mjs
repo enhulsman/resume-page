@@ -158,33 +158,43 @@ test('Both sets in the page: every pane on the homepage and /projects carries th
 
 /**
  * In the page, by night: the light drawn at 20 moments of the loop; per lamp pane that shows, the
- * brightest pixel's rise over its night ground (the largest over channels and moments), and the
- * brightest channel of its top-left corner pixel at any moment.
+ * brightest pixel's rise over its night ground (the largest over channels and moments; `low`, the
+ * smallest of those per-moment rises; `still`, the rise at the still moment, t = 2.4), whether it sits
+ * in a card (not the terminal's reflections), and the brightest channel of its top-left corner pixel
+ * at any moment.
  */
 const lampsAcrossTheLoop = () => {
   const ps = [...document.querySelectorAll('[data-glass="ribbed"]')];
   const info = ps.map((el, i) => {
     const night = JSON.parse(el.dataset.night);
     const cs = getComputedStyle(el);
-    return { i, el, ground: night.base, lamp: (night.tune ?? []).some((t) => t?.set?.opacity !== 0), shown: cs.display !== 'none' && !!el.offsetParent, where: el.closest('[data-project]')?.dataset.project ?? el.closest('[data-glass-moment]')?.dataset.glassMoment, cls: el.className };
+    const card = !el.closest('[data-glass-moment="terminal"]'); // the terminal's reflections are not cards
+    return { i, el, ground: night.base, lamp: (night.tune ?? []).some((t) => t?.set?.opacity !== 0), shown: cs.display !== 'none' && !!el.offsetParent, where: el.closest('[data-project]')?.dataset.project ?? el.closest('[data-glass-moment]')?.dataset.glassMoment, cls: el.className, card };
   }).filter((p) => p.lamp && p.shown);
-  const out = info.map((p) => ({ i: p.i, where: p.where, cls: p.cls, rise: -999, corner: 0 }));
+  const out = info.map((p) => ({ i: p.i, where: p.where, cls: p.cls, card: p.card, rise: -999, low: 999, still: null, corner: 0 }));
+  const read = (p) => {
+    const cv = p.el.querySelector('canvas');
+    const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height).data;
+    let rise = -999;
+    for (let q = 0; q < d.length; q += 8) if (d[q + 3] > 250) rise = Math.max(rise, d[q] - p.ground[0], d[q + 1] - p.ground[1], d[q + 2] - p.ground[2]);
+    const cx = Math.round(cv.width * 0.05), cy = Math.round(cv.height * 0.05), c = (cy * cv.width + cx) * 4;
+    return { rise, corner: Math.max(d[c], d[c + 1], d[c + 2]) };
+  };
   for (let k = 0; k < 20; k++) {
     window.__glass.at((10 * k) / 20);
     info.forEach((p, j) => {
-      const cv = p.el.querySelector('canvas');
-      const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height).data;
-      let rise = -999;
-      for (let q = 0; q < d.length; q += 8) if (d[q + 3] > 250) rise = Math.max(rise, d[q] - p.ground[0], d[q + 1] - p.ground[1], d[q + 2] - p.ground[2]);
-      const cx = Math.round(cv.width * 0.05), cy = Math.round(cv.height * 0.05), c = (cy * cv.width + cx) * 4;
+      const { rise, corner } = read(p);
       out[j].rise = Math.max(out[j].rise, rise);
-      out[j].corner = Math.max(out[j].corner, d[c], d[c + 1], d[c + 2]);
+      out[j].low = Math.min(out[j].low, rise);
+      out[j].corner = Math.max(out[j].corner, corner);
     });
   }
+  window.__glass.at(2.4);
+  info.forEach((p, j) => { out[j].still = read(p).rise; });
   return out;
 };
 
-test('Lamps by night: on the homepage at 1440 and /projects at 1440 and 390, every lit pane\'s brightest pixel rises 90 levels over its night ground, its corner stays under 110', async () => {
+test('Lamps by night: on the homepage at 1440 and /projects at 1440 and 390, every lit pane\'s brightest pixel rises 90 levels over its night ground, every card\'s at every moment and at the still one, its corner stays under 110', async () => {
   const fails = [];
   const measured = [];
   const home = await pageFor('home', '/?t=2.4');
@@ -206,8 +216,14 @@ test('Lamps by night: on the homepage at 1440 and /projects at 1440 and 390, eve
   for (const m of measured) {
     if (m.rise < 90) fails.push(`${m.at} ${m.where} pane ${m.i}: brightest rises ${m.rise} levels`);
     if (m.corner >= 110) fails.push(`${m.at} ${m.where} pane ${m.i}: corner reaches ${m.corner}`);
+    // a card is a lamp at every moment, not once per loop (the terminal's reflections are decoration)
+    if (m.card && m.low < 90) fails.push(`${m.at} ${m.where} pane ${m.i}: its lowest moment rises ${m.low} levels`);
+    if (m.card && m.still < 90) fails.push(`${m.at} ${m.where} pane ${m.i}: at the still moment it rises ${m.still} levels`);
   }
-  console.log('lamps by night:', JSON.stringify(measured.map(({ at, where, i, rise, corner }) => [at, where, i, rise, corner])));
+  const cards = measured.filter((m) => m.card);
+  assert.ok(cards.filter((m) => m.at === '/ 1440').length >= 4 && cards.filter((m) => m.at === '/projects 390').length >= 9, 'the cards told from the reflections');
+  assert.ok(measured.some((m) => !m.card), 'the terminal\'s reflections measured too');
+  console.log('lamps by night:', JSON.stringify(measured.map(({ at, where, i, rise, low, still, corner, card }) => [at, where, i, rise, low, still, corner, card ? 'card' : 'deco'])));
   assert.deepEqual(fails, []);
 });
 

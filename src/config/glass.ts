@@ -311,10 +311,12 @@ const FINANCE_BAND: NonNullable<GlassCard['tune']> = [
 ];
 const phoneBands: Partial<Record<ProjectLightId, Partial<PhoneBand>>> = {
   // the mist's pale band is a hairline on a phone: there it stands taller and runs down into its jade;
-  // by night its haze and its jade go deep and the band stands less tall, so it stays under the text
+  // by night its haze goes deep, and the band's gradient turns over: dark at its top, under the text,
+  // and lit from the card's foot up, so the mist's rise and fall keeps a lamp in the band at every
+  // moment (g0 and g1 hold the band, not the mist: 150 and 210 study px down it at its night place)
   finance: { dy: 22, k: 1.05, tune: FINANCE_BAND, night: { tune: [
     { scale: 2.6, dy: -30, set: { color: [50, 120, 74], sigma: 1.0, opacity: 0.45 } },
-    { scale: 1.25, stretch: [1, 1.5], dy: -24, lean: 0.15, set: { color: [90, 180, 120], color2: [22, 84, 44], g0: 150, g1: 230, sigma: 0.08 } },
+    { scale: 1.25, stretch: [1, 1.5], dy: -24, lean: 0.15, set: { color: [28, 50, 34], color2: [90, 180, 120], g0: 112, g1: 172, sigma: 0.08 } },
   ] } },
   site: { dx: 50, dy: 52, k: 1.7 },
   bible: { dx: 50, dy: 86, k: 1.6 },
@@ -331,7 +333,7 @@ const NIGHT_DROP = 60;
 const nightPlaces: Partial<Record<ProjectLightId, Partial<Pick<PhoneBand, 'dx' | 'dy' | 'k'>>>> = {
   sandbox: { dy: 130, k: 1.25 },
   homelab: { dy: 112 },
-  finance: { dy: 152 },
+  finance: { dy: 60 },
 };
 type Tune = NonNullable<GlassCard['tune']>;
 /** A light moved by (dx, dy) study px and scaled by k, every layer alike. */
