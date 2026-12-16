@@ -51,12 +51,12 @@ const h = projectWindows.herdr;
   .pj-window .ag-where { margin-top: 3px !important; font-size: 13.5px; overflow-wrap: anywhere; }
   .pj-window .ag-age { font-size: 13.5px; font-variant-numeric: tabular-nums; }
   /* the marks: done is filled, idle a ring, needs-you the card's own edge and a filled red dot */
-  .pj-window .ag-mark { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgb(17 17 16 / 0.42); }
+  .pj-window .ag-mark { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--mark-ring); }
   .pj-window [data-state="done"] .ag-mark { background: rgb(52 96 190); box-shadow: none; }
   .pj-window [data-state="needs"] .ag-mark { background: rgb(190 52 40); box-shadow: none; }
-  .pj-window [data-state="needs"] .ag-row { padding: 12px 10px 12px 14px; border-radius: 14px; border-left: 3px solid rgb(190 52 40 / 0.9); background: rgb(255 255 255 / 0.34); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4); }
+  .pj-window [data-state="needs"] .ag-row { padding: 12px 10px 12px 14px; border-radius: 14px; border-left: 3px solid rgb(190 52 40 / 0.9); background: var(--row-raised); box-shadow: inset 0 0 0 1px var(--row-raised-rim); }
   .pj-window .ag-need { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 7px; margin: 5px 0 4px !important; }
   .pj-window .ag-kind { font-size: 13px; font-weight: 650; }
-  .pj-window .ag-ask { padding: 1px 6px; border-radius: 5px; background: rgb(17 17 16 / 0.07); font: 12.5px/1.5 ui-monospace, "JetBrains Mono", Menlo, monospace; overflow-wrap: anywhere; }
-  .pj-window .ag-home { align-self: center; width: 96px; height: 4px; margin-top: auto; border-radius: 2px; background: rgb(17 17 16 / 0.22); }
+  .pj-window .ag-ask { padding: 1px 6px; border-radius: 5px; background: var(--chip); font: 12.5px/1.5 ui-monospace, "JetBrains Mono", Menlo, monospace; overflow-wrap: anywhere; }
+  .pj-window .ag-home { align-self: center; width: 96px; height: 4px; margin-top: auto; border-radius: 2px; background: var(--home-bar); }
 </style>

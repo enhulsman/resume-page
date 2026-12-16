@@ -132,6 +132,12 @@ export interface WindowGlow {
   inset: string;
   blur: number;
   lights: { at: [number, number]; color: RGB; opacity: number }[];
+  /**
+   * By night (openspec day-night, design decision 13): one colour per light, at the light's place and
+   * opacity, deeper and of the same hue, so the window's pale inks hold 4.5:1 over it. Every glow in
+   * windowGlows has one (tests/day-night-tokens.test.mjs).
+   */
+  night?: RGB[];
 }
 /** A card's faint broad light (its wash), by id: the hue a window's glow borrows from the hero. */
 const washOf = (id: GlassCard['id']): RGB => {
@@ -296,30 +302,38 @@ const projectGlow = ({ near, deep }: { near: RGB; deep: RGB }): WindowGlow => ({
   { at: [30, 38], color: near, opacity: 0.95 },
   { at: [70, 66], color: deep, opacity: 0.62 },
 ] });
+// By night each light keeps its place and opacity and takes a deeper colour of its hue: the day's
+// scaled down per glow (design/candidates/glass-recipes.json, "grain08"), then tuned by measurement
+// until every window's text holds 4.5:1 at 1440 and 390 (openspec day-night, design decision 13).
 export const windowGlows: Record<'flame' | 'cards' | 'henk' | 'sandbox' | 'bible' | 'dusk' | 'finance' | 'herdr' | 'moss', WindowGlow> = {
-  henk: projectGlow(projectLights.henk),
-  sandbox: projectGlow(projectLights.sandbox),
-  bible: projectGlow(projectLights.bible),
+  henk: { ...projectGlow(projectLights.henk), night: [[67, 88, 118], [25, 48, 89]] },
+  sandbox: { ...projectGlow(projectLights.sandbox), night: [[78, 90, 56], [34, 56, 20]] },
+  bible: { ...projectGlow(projectLights.bible), night: [[102, 82, 46], [82, 46, 22]] },
   flame: { inset: '14% -7% 10%', blur: 28, lights: [
     { at: [28, 66], color: [214, 58, 34], opacity: 0.5 },
     { at: [52, 42], color: [255, 196, 96], opacity: 0.6 },
     { at: [78, 58], color: [240, 160, 118], opacity: 0.55 },
-  ] },
+  ], night: [[124, 34, 20], [148, 114, 56], [139, 93, 68]] },
   cards: { inset: '6% -8% 10%', blur: 32, lights: [
     { at: [30, 34], color: washOf('anna'), opacity: 0.5 },
     { at: [76, 70], color: washOf('henk'), opacity: 0.42 },
-  ] },
+  ], night: [[208, 132, 84], [106, 137, 185]] },
   dusk: { inset: '4% -7% 2%', blur: 26, lights: [
     { at: [32, 36], color: projectLights.homelab.near, opacity: 0.9 },
     { at: [68, 66], color: projectLights.homelab.deep, opacity: 0.6 },
-  ] },
-  finance: projectGlow(projectLights.finance),
-  herdr: projectGlow(projectLights.herdr),
-  moss: projectGlow(pageLights.contact),
+  ], night: [[115, 81, 47], [79, 54, 67]] },
+  finance: { ...projectGlow(projectLights.finance), night: [[64, 92, 71], [22, 64, 34]] },
+  herdr: { ...projectGlow(projectLights.herdr), night: [[74, 64, 76], [47, 31, 50]] },
+  moss: { ...projectGlow(pageLights.contact), night: [[88, 96, 72], [67, 85, 49]] },
 };
-/** The glow's CSS background: one soft radial gradient per light, each fading to nothing. */
-export const glowBackground = (g: WindowGlow) =>
-  g.lights.map((l) => `radial-gradient(closest-side at ${l.at[0]}% ${l.at[1]}%, ${rgba(l.color, l.opacity)}, ${rgba(l.color, 0)})`).join(', ');
+/** The glow's CSS background in a look: one soft radial gradient per light, each fading to nothing. */
+export const glowBackground = (g: WindowGlow, look: 'day' | 'night' = 'day') => {
+  if (look === 'night' && g.night?.length !== g.lights.length) throw new Error('glass.ts: a window glow without a night colour per light');
+  return g.lights.map((l, i) => {
+    const color = look === 'night' ? g.night![i]! : l.color;
+    return `radial-gradient(closest-side at ${l.at[0]}% ${l.at[1]}%, ${rgba(color, l.opacity)}, ${rgba(color, 0)})`;
+  }).join(', ');
+};
 
 // Off the hero for now (Ezra, 2026-11-09: he barely uses it); it can come back as 05.
 export const benched: GlassCard[] = [

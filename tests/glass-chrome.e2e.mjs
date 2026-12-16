@@ -136,7 +136,7 @@ test('the bar holds still between pages: each link at the same x and width on ev
 // Rewritten for openspec day-night (decision 16 December 2026: the site has a night look), as
 // stone-homepage "Dark device": a dark device with nothing stored under `look` gives the night look,
 // and so does one that still holds the old site's leftover `theme` = `light`; the bar holds no theme
-// button. The body's night ground waits for group 4's tokens (the todo below).
+// button, and the body takes the night ground.
 for (const path of PAGES) {
   test(`Dark device on ${path}: night with nothing stored and with the old theme=light, no theme button`, async (t) => {
     for (const storage of [undefined, { theme: 'light' }]) {
@@ -154,7 +154,7 @@ for (const path of PAGES) {
       assert.equal(buttons, 0, `${how}: no theme button in the bar`);
       assert.equal(theme, null, `${how}: the old data-theme is not set`);
       assert.deepEqual(metas, ['#1D1B19', '#1D1B19'], `${how}: the browser bar takes the night ground`);
-      await t.test(`${how}: the body is #1D1B19`, { todo: 'the night tokens arrive in group 4' }, () => {
+      await t.test(`${how}: the body is #1D1B19`, () => {
         assert.equal(ground, 'rgb(29, 27, 25)');
       });
     }

@@ -28,6 +28,7 @@ import { diaryEntries, readFrontmatter } from '../src/lib/frontmatter.ts';
 import { factsOf, numbersOf, otherWriting, bare, plainLocation } from '../src/lib/article.ts';
 import { timeline } from '../src/scripts/glass/anna-window-model.js';
 import { coverer, strings, textsUnder } from './lib/copy.mjs';
+import { turn } from './lib/look.mjs';
 
 const { innerGlass } = glassConfig;
 const BASE = process.env.BASE || 'http://localhost:4321';
@@ -371,6 +372,25 @@ before(async () => {
       await page.keyboard.press('Escape');
       await page.waitForFunction((sel) => !document.querySelector(sel).open, DIALOG);
     }
+
+    // by night, the look switched in the same page (openspec day-night, task 4.3): every window's
+    // text at 390 (the dialog opened again where the page has one), then at 1440
+    await turn(page, 'night');
+    r.night390 = [];
+    for (const W of await windowsOn()) r.night390.push(...(await windowContrast(W)).map((c) => ({ ...c, width: 390, look: 'night' })));
+    if (dialog) {
+      await page.locator(OPEN).first().click();
+      await page.waitForFunction((sel) => document.querySelector(sel).open, DIALOG);
+      await frames(2);
+      r.night390.push(...(await windowContrast(`${DIALOG} [data-glass="frosted"]`)).map((c) => ({ ...c, width: 390, look: 'night', dialog: true })));
+      await page.keyboard.press('Escape');
+      await page.waitForFunction((sel) => !document.querySelector(sel).open, DIALOG);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await frames(3);
+    r.night = [];
+    for (const W of await windowsOn()) r.night.push(...(await windowContrast(W)).map((c) => ({ ...c, width: 1440, look: 'night' })));
+    await turn(page, 'day');
   }
 });
 after(async () => {
@@ -439,21 +459,25 @@ test('Grain in every inner window: its ::after a feTurbulence noise, under the w
 
 // ---------- every text on inner-page glass reads at 4.5:1 ----------
 
-test('Measured on every window: every text in every frosted window at 4.5:1, at 1440 and at 390 (the diagram dialog open there), opaque inks', () => {
-  const all = ROUTES.flatMap((route) => [...R[route].contrast, ...R[route].contrast390].map((c) => ({ route, ...c })));
-  assert.ok(all.length > 250, `${all.length} texts measured`);
-  // every window with words had some measured, at both widths; the open dialogs' Close and labels too
+test('Measured on every window: every text in every frosted window at 4.5:1, at 1440 and at 390 (the diagram dialog open there), opaque inks, by day and by night', () => {
+  const day = ROUTES.flatMap((route) => [...R[route].contrast, ...R[route].contrast390].map((c) => ({ route, look: 'day', ...c })));
+  const night = ROUTES.flatMap((route) => [...R[route].night, ...R[route].night390].map((c) => ({ route, ...c })));
+  const all = [...day, ...night];
+  assert.ok(day.length > 250 && night.length > 250, `${day.length} texts measured by day, ${night.length} by night`);
+  // every window with words had some measured, at both widths and in both looks; the open dialogs' Close and labels too
   for (const route of ROUTES) {
     if (!R[route].behind.length) continue;
     assert.ok(R[route].contrast.length > 0 && R[route].contrast390.length > 0, `${route}: measured at 1440 and 390`);
+    assert.ok(R[route].night.length > 0 && R[route].night390.length > 0, `${route}: measured at 1440 and 390 by night`);
     if (R[route].dialogOpened) {
-      const inDialog = R[route].contrast390.filter((c) => c.tag === 'text' || c.text === pageWords.article.close);
-      assert.ok(inDialog.some((c) => c.text === pageWords.article.close), `${route}: the dialog's "Close" measured`);
+      for (const [look, list] of [['day', R[route].contrast390], ['night', R[route].night390]]) {
+        assert.ok(list.some((c) => c.text === pageWords.article.close), `${route}: the dialog's "Close" measured by ${look}`);
+      }
     }
   }
   const translucent = all.filter((c) => { const a = c.color.match(/[\d.]+/g).map(Number)[3]; return a !== undefined && a < 1; });
   assert.deepEqual(translucent, [], 'opaque inks only');
-  const low = all.filter((c) => c.ratio < 4.5).map(({ route, width, sel, text, color, ratio }) => ({ route, width, sel, text, color, ratio }));
+  const low = all.filter((c) => c.ratio < 4.5).map(({ route, look, width, sel, text, color, ratio }) => ({ route, look, width, sel, text, color, ratio }));
   assert.deepEqual(low, [], JSON.stringify(low, null, 1));
 });
 

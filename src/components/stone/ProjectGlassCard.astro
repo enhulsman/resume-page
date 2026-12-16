@@ -77,18 +77,18 @@ const pane = (tune: Tune, light: boolean) => ({
   .pc {
     position: relative; display: block; min-height: clamp(300px, 24vw, 340px); overflow: hidden;
     border-radius: clamp(12px, 1.3vw, 18px); background: var(--base); color: var(--stone-ink); text-decoration: none;
-    box-shadow: 0 1px 1px rgb(70 50 30 / 0.06), 0 14px 28px -18px rgb(70 50 30 / 0.35);
+    box-shadow: 0 1px 1px var(--card-shadow), 0 14px 28px -18px var(--card-shadow-far);
     transition: transform 0.35s cubic-bezier(.2,.7,.2,1);
   }
   /* the glass edge, over every pane */
   .pc::after {
     content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.85),
-      inset 1px 0 0 rgb(255 255 255 / 0.6), inset -1px 0 0 rgb(255 255 255 / 0.6),
-      inset 0 -1px 0 rgb(80 60 40 / 0.12),
-      inset 0 0 0 1px rgb(255 255 255 / 0.18),
-      inset 0 0 9px 1px rgb(255 255 255 / 0.22);
+      inset 0 1px 0 var(--card-rim-top),
+      inset 1px 0 0 var(--card-rim-side), inset -1px 0 0 var(--card-rim-side),
+      inset 0 -1px 0 var(--card-rim-foot),
+      inset 0 0 0 1px var(--card-rim),
+      inset 0 0 9px 1px var(--card-rim-glow);
   }
   .pc:hover, .pc:focus-visible { transform: translateY(-3px); }
   .pc:focus-visible { outline: 2px solid var(--stone-ink); outline-offset: 3px; }

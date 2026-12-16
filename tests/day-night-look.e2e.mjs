@@ -7,8 +7,8 @@
 // Needs a running site:
 //   BASE=http://127.0.0.1:4322 node --test tests/day-night-look.e2e.mjs
 //
-// The night tokens arrive with group 4: until then every assertion of the body's night ground or of
-// the root's night `color-scheme` sits in a subtest marked `todo` (TODO4), which 4.1 removes.
+// The body's ground and the root's `color-scheme` are asserted in both looks (the night tokens came
+// with group 4; 4.1 removed the `todo`s they waited under).
 // The switch arrives with group 6 (6.3): until then a page without one gets an invisible stand-in
 // button after DOMContentLoaded, so the `aria-checked` that look.js writes can be read; a page that
 // has the real switch is left alone. Two tabs and the removed choice set the look through
@@ -27,8 +27,6 @@ const DAY = 'rgb(238, 234, 227)';
 const NIGHT = 'rgb(29, 27, 25)';
 const GROUND = { day: DAY, night: NIGHT };
 const HEX = { day: '#EEEAE3', night: '#1D1B19' };
-const TODO4 = 'the night tokens arrive in group 4 (4.1 removes this todo)';
-const todoBy = (look) => (look === 'night' ? TODO4 : false);
 const STILL = new Set(['/', '/projects']); // pages with ribbed glass: their light held still with ?t=
 
 const pw = useBrowser({ args: SWIFTSHADER });
@@ -80,9 +78,9 @@ const state = (page) => page.evaluate(() => ({
 const frames = (page, n = 2) => page.evaluate((n) => new Promise((done) => { const f = (k) => (k ? requestAnimationFrame(() => f(k - 1)) : done()); f(n); }), n);
 const lookIs = (page, look) => page.waitForFunction((l) => document.documentElement.getAttribute('data-look') === l, look);
 
-/** Assert the body's ground for `look`, in a todo subtest by night until group 4's tokens. */
+/** Assert the body's ground for `look`, in a subtest of its own. */
 async function ground(t, s, look, where) {
-  await t.test(`${where}: the body is the ${look} ground`, { todo: todoBy(look) }, () => {
+  await t.test(`${where}: the body is the ${look} ground`, () => {
     assert.equal(s.ground, GROUND[look]);
   });
 }
@@ -198,7 +196,7 @@ for (const path of ['/', '/blog/bible-tui']) {
           return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3);
         }, png.toString('base64'));
         const other = look === 'night' ? 'day' : 'night';
-        await t.test(`every styled frame has the ${look} ground, none the ${other} ground, and the first shows it at (8, 300)`, { todo: todoBy(look) }, () => {
+        await t.test(`every styled frame has the ${look} ground, none the ${other} ground, and the first shows it at (8, 300)`, () => {
           assert.deepEqual(styled.filter((f) => f.bg !== GROUND[look]).slice(0, 3), [], `every styled frame is ${GROUND[look]}`);
           assert.equal(styled.filter((f) => f.bg === GROUND[other]).length, 0, `no frame has ${GROUND[other]}`);
           const want = GROUND[look].match(/\d+/g).map(Number);
@@ -391,7 +389,7 @@ test('By look: color-scheme and both theme-color metas follow the look in force'
     const s = await state(page);
     assert.equal(s.look, look);
     assert.deepEqual(s.metas, [HEX[look], HEX[look]], `${look}: both metas carry its ground`);
-    await t.test(`${look} on a ${colorScheme} device: the root's color-scheme is ${look === 'night' ? 'dark' : 'light'}`, { todo: todoBy(look) }, () => {
+    await t.test(`${look} on a ${colorScheme} device: the root's color-scheme is ${look === 'night' ? 'dark' : 'light'}`, () => {
       assert.equal(s.scheme, look === 'night' ? 'dark' : 'light');
     });
     await context.close();

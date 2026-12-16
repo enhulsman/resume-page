@@ -3,11 +3,270 @@
    (overzicht.css) still defines --ink and --hair for the inner pages. */
 @font-face { font-family: "Archivo"; src: url(/fonts/Archivo.woff2) format("woff2-variations"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 
+/* ---- the colour tokens (openspec day-night, design decision 3): every colour on the site, in two
+   looks. The day block (`:root`), the night block (`:root[data-look="night"]`) and its exact copy for
+   pages without JavaScript (`:root:not([data-look])` on a dark device), both night blocks inside
+   `@media screen`, so print resolves to the day (and then to the print rules). A unit test
+   (tests/day-night-tokens.test.mjs) fails when the two night blocks differ or a day colour has no
+   night value. The washes, rims and shadows are named for their job: by night a dark wash becomes a
+   pale one of about the same strength, a white rim a pale rim at about a third of it, as the
+   approved night pictures (design/candidates/night.css) have them. ---- */
 :root {
+  color-scheme: light;
   --stone: #EEEAE3;
   --stone-ink: #111110;
   --stone-ink-2: #2a2826;
   --stone-hair: #D3CCC1;
+  --ink-2: #4A453F;
+  --label: #5C5650;
+  --label-2: #645c53;
+  --faint: #A39B90;
+  --red: #B8301A;
+  --name-ink: #111110;
+
+  /* The one shared fix for text on glass: opaque inks, never alpha-blended, so a light behind
+     the glass can never pull them under 4.5:1. If a measured test fails by night, the order is
+     glass-material's: the window's glow (glass.ts), then the glass body, then these inks. */
+  --glass-ink-text: #3a3632;
+  --glass-ink-2: #4a453f;
+  --glass-ink-quiet: #5C5650;
+  --glass-ink-red: #8F3320;
+  --glass-line: #6b645c;
+
+  /* the frosted glass: its body (the projects' windows thinner, the dialog's panel nearly opaque),
+     the dialog's backdrop, the grain's strength */
+  --glass-body: rgb(250 248 244 / 0.42);
+  --glass-body-thin: rgb(250 248 244 / 0.32);
+  --glass-body-solid: rgb(250 248 244 / 0.82);
+  --veil: rgb(238 234 227 / 0.6);
+  --grain: 0.55;
+  /* a page's head light (/blog, /resume): the strength of its near and its deep gradient */
+  --page-light-near: 0.42;
+  --page-light-deep: 0.3;
+  /* its rim, shadows and sheen; with a mouse, the sheen's highlight (glint) */
+  --glass-rim-top: rgb(255 255 255 / 0.9);
+  --glass-rim: rgb(255 255 255 / 0.45);
+  --glass-rim-focus: rgb(255 255 255 / 0.6);
+  --glass-rim-foot: rgb(80 60 40 / 0.08);
+  --glass-shadow: rgb(70 50 30 / 0.08);
+  --glass-shadow-far: rgb(70 50 30 / 0.45);
+  --glass-focus-ring: rgb(17 17 16 / 0.18);
+  --glass-sheen: rgb(255 255 255 / 0.32);
+  --glass-sheen-end: rgb(255 255 255 / 0.12);
+  --glass-glint: rgb(255 255 255 / 0.6);
+  --glass-glint-sheen: rgb(255 255 255 / 0.18);
+  --glass-glint-end: rgb(255 255 255 / 0.1);
+  /* the title bar's rule, its dots, the terminal's scrollbar */
+  --glass-divider: rgb(17 17 16 / 0.06);
+  --glass-dot: rgb(17 17 16 / 0.14);
+  --glass-dot-rim: rgb(255 255 255 / 0.5);
+  --glass-scrollbar: rgb(17 17 16 / 0.18);
+
+  /* the ribbed cards' edge: a lift shadow and a light rim */
+  --card-shadow: rgb(70 50 30 / 0.06);
+  --card-shadow-far: rgb(70 50 30 / 0.35);
+  --card-rim-top: rgb(255 255 255 / 0.85);
+  --card-rim-side: rgb(255 255 255 / 0.6);
+  --card-rim-foot: rgb(80 60 40 / 0.12);
+  --card-rim: rgb(255 255 255 / 0.18);
+  --card-rim-glow: rgb(255 255 255 / 0.22);
+
+  /* washes inside the windows: ANNA's and Henk's bubbles, the owner's Signal bubble, her settled
+     dot, the fields, chips and marks of the artefacts */
+  --bubble-joris: rgb(17 17 16 / 0.055);
+  --bubble-anna: rgb(255 255 255 / 0.34);
+  --bubble-anna-rim: rgb(255 255 255 / 0.35);
+  --bubble-henk: rgb(255 255 255 / 0.4);
+  --signal-bubble: rgb(36 70 140 / 0.86);
+  --dot-settled: rgb(17 17 16 / 0.25);
+  --compose-fill: rgb(255 255 255 / 0.3);
+  --compose-ring: rgb(17 17 16 / 0.07);
+  --field-fill: rgb(255 255 255 / 0.45);
+  --field-ring: rgb(17 17 16 / 0.55);
+  --chip: rgb(17 17 16 / 0.07);
+  --chip-ring: rgb(17 17 16 / 0.18);
+  --discord-mention: rgb(88 101 242 / 0.12);
+  --summary-wash: rgb(255 255 255 / 0.22);
+  --alert-ring: rgb(17 17 16 / 0.1);
+  --tui-rule: rgb(17 17 16 / 0.12);
+  --row-hl: rgb(17 17 16 / 0.07);
+  --row-raised: rgb(255 255 255 / 0.34);
+  --row-raised-rim: rgb(255 255 255 / 0.4);
+  --mark-ring: rgb(17 17 16 / 0.42);
+  --home-bar: rgb(17 17 16 / 0.22);
+  /* a button's hover on stone */
+  --hover-wash: rgb(17 17 16 / 0.05);
+
+  /* the turn between the looks: the toggle's own TIMING.theme.dur */
+  --look-turn: 118ms;
+}
+/* the look picks what an element carries in both looks: a pane's ground and gradient (data-looks,
+   --base-day/--base-night, --fallback-day/--fallback-night), a hue ink (--hue-day/--hue-night) and a
+   frosted window's glow (--glow-day/--glow-night, GlassWindow.astro) */
+[data-looks] { --base: var(--base-day); --fallback: var(--fallback-day, none); }
+.hue-ink { color: var(--hue-day); }
+[data-glow] { background: var(--glow-day); }
+
+@media screen {
+  :root[data-look="night"] {
+    color-scheme: dark;
+    --stone: #1D1B19;
+    --stone-ink: #EEEAE3;
+    /* #C7C1B7 in the pictures: /resume's summary over its page light measured 4.22:1, so it moved
+       only as far as 4.5:1 needs (day-night "Every text reads at 4.5:1 in both looks") */
+    --stone-ink-2: #C7C1B7;
+    --stone-hair: #3A3631;
+    --ink-2: #C7C1B7;
+    --label: #A69E93;
+    --label-2: #A69E93;
+    --faint: #6F685F;
+    --red: #E4573C;
+    --name-ink: #C9C2B6;
+    --glass-ink-text: #DDD7CD;
+    --glass-ink-2: #B8B0A4;
+    --glass-ink-quiet: #B8B0A4;
+    /* #F2937C in the pictures measured 3.7:1 on bible-tui's highlighted verse; the glow would have
+       had to go out to hold it, so the red paled, toward the main ink, only as far as 4.5:1 needs */
+    --glass-ink-red: #E8B5A5;
+    --glass-line: #8A8278;
+    --glass-body: rgb(46 42 38 / 0.46);
+    --glass-body-thin: rgb(46 42 38 / 0.38);
+    --glass-body-solid: rgb(46 42 38 / 0.9);
+    --veil: rgb(29 27 25 / 0.6);
+    --grain: 0.08;
+    /* dimmer by night, so the second ink holds 4.5:1 over it (lights first, inks last) */
+    --page-light-near: 0.34;
+    --page-light-deep: 0.24;
+    --glass-rim-top: rgb(255 255 255 / 0.15);
+    --glass-rim: rgb(255 255 255 / 0.06);
+    --glass-rim-focus: rgb(255 255 255 / 0.1);
+    --glass-rim-foot: rgb(0 0 0 / 0.3);
+    --glass-shadow: rgb(0 0 0 / 0.3);
+    --glass-shadow-far: rgb(0 0 0 / 0.75);
+    --glass-focus-ring: rgb(238 234 227 / 0.18);
+    --glass-sheen: rgb(255 255 255 / 0.07);
+    --glass-sheen-end: rgb(255 255 255 / 0.03);
+    --glass-glint: rgb(255 255 255 / 0.05);
+    --glass-glint-sheen: rgb(255 255 255 / 0.04);
+    --glass-glint-end: rgb(255 255 255 / 0.02);
+    --glass-divider: rgb(255 255 255 / 0.07);
+    --glass-dot: rgb(255 255 255 / 0.16);
+    --glass-dot-rim: rgb(255 255 255 / 0);
+    --glass-scrollbar: rgb(255 255 255 / 0.18);
+    --card-shadow: rgb(0 0 0 / 0.5);
+    --card-shadow-far: rgb(0 0 0 / 0.6);
+    --card-rim-top: rgb(255 255 255 / 0.16);
+    --card-rim-side: rgb(255 255 255 / 0.06);
+    --card-rim-foot: rgb(0 0 0 / 0.35);
+    --card-rim: rgb(255 255 255 / 0.04);
+    --card-rim-glow: rgb(255 255 255 / 0.03);
+    --bubble-joris: rgb(255 255 255 / 0.07);
+    --bubble-anna: rgb(255 255 255 / 0.11);
+    --bubble-anna-rim: rgb(255 255 255 / 0.1);
+    --bubble-henk: rgb(255 255 255 / 0.1);
+    --signal-bubble: rgb(64 104 190 / 0.9);
+    --dot-settled: rgb(184 176 164 / 0.5);
+    --compose-fill: rgb(255 255 255 / 0.06);
+    --compose-ring: rgb(255 255 255 / 0.08);
+    --field-fill: rgb(255 255 255 / 0.06);
+    --field-ring: rgb(255 255 255 / 0.45);
+    --chip: rgb(255 255 255 / 0.08);
+    --chip-ring: rgb(255 255 255 / 0.18);
+    --discord-mention: rgb(120 132 255 / 0.2);
+    --summary-wash: rgb(255 255 255 / 0.07);
+    --alert-ring: rgb(255 255 255 / 0.14);
+    --tui-rule: rgb(255 255 255 / 0.14);
+    --row-hl: rgb(255 255 255 / 0.09);
+    --row-raised: rgb(255 255 255 / 0.04);
+    --row-raised-rim: rgb(255 255 255 / 0.1);
+    --mark-ring: rgb(255 255 255 / 0.42);
+    --home-bar: rgb(184 176 164 / 0.45);
+    --hover-wash: rgb(255 255 255 / 0.05);
+  }
+  :root[data-look="night"] [data-looks] { --base: var(--base-night); --fallback: var(--fallback-night, none); }
+  :root[data-look="night"] .hue-ink { color: var(--hue-night); }
+  :root[data-look="night"] [data-glow] { background: var(--glow-night); }
+
+  /* without JavaScript the device decides: the night block again, word for word */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-look]) {
+      color-scheme: dark;
+      --stone: #1D1B19;
+      --stone-ink: #EEEAE3;
+      --stone-ink-2: #C7C1B7;
+      --stone-hair: #3A3631;
+      --ink-2: #C7C1B7;
+      --label: #A69E93;
+      --label-2: #A69E93;
+      --faint: #6F685F;
+      --red: #E4573C;
+      --name-ink: #C9C2B6;
+      --glass-ink-text: #DDD7CD;
+      --glass-ink-2: #B8B0A4;
+      --glass-ink-quiet: #B8B0A4;
+      --glass-ink-red: #E8B5A5;
+      --glass-line: #8A8278;
+      --glass-body: rgb(46 42 38 / 0.46);
+      --glass-body-thin: rgb(46 42 38 / 0.38);
+      --glass-body-solid: rgb(46 42 38 / 0.9);
+      --veil: rgb(29 27 25 / 0.6);
+      --grain: 0.08;
+      /* dimmer by night, so the second ink holds 4.5:1 over it (lights first, inks last) */
+      --page-light-near: 0.34;
+      --page-light-deep: 0.24;
+      --glass-rim-top: rgb(255 255 255 / 0.15);
+      --glass-rim: rgb(255 255 255 / 0.06);
+      --glass-rim-focus: rgb(255 255 255 / 0.1);
+      --glass-rim-foot: rgb(0 0 0 / 0.3);
+      --glass-shadow: rgb(0 0 0 / 0.3);
+      --glass-shadow-far: rgb(0 0 0 / 0.75);
+      --glass-focus-ring: rgb(238 234 227 / 0.18);
+      --glass-sheen: rgb(255 255 255 / 0.07);
+      --glass-sheen-end: rgb(255 255 255 / 0.03);
+      --glass-glint: rgb(255 255 255 / 0.05);
+      --glass-glint-sheen: rgb(255 255 255 / 0.04);
+      --glass-glint-end: rgb(255 255 255 / 0.02);
+      --glass-divider: rgb(255 255 255 / 0.07);
+      --glass-dot: rgb(255 255 255 / 0.16);
+      --glass-dot-rim: rgb(255 255 255 / 0);
+      --glass-scrollbar: rgb(255 255 255 / 0.18);
+      --card-shadow: rgb(0 0 0 / 0.5);
+      --card-shadow-far: rgb(0 0 0 / 0.6);
+      --card-rim-top: rgb(255 255 255 / 0.16);
+      --card-rim-side: rgb(255 255 255 / 0.06);
+      --card-rim-foot: rgb(0 0 0 / 0.35);
+      --card-rim: rgb(255 255 255 / 0.04);
+      --card-rim-glow: rgb(255 255 255 / 0.03);
+      --bubble-joris: rgb(255 255 255 / 0.07);
+      --bubble-anna: rgb(255 255 255 / 0.11);
+      --bubble-anna-rim: rgb(255 255 255 / 0.1);
+      --bubble-henk: rgb(255 255 255 / 0.1);
+      --signal-bubble: rgb(64 104 190 / 0.9);
+      --dot-settled: rgb(184 176 164 / 0.5);
+      --compose-fill: rgb(255 255 255 / 0.06);
+      --compose-ring: rgb(255 255 255 / 0.08);
+      --field-fill: rgb(255 255 255 / 0.06);
+      --field-ring: rgb(255 255 255 / 0.45);
+      --chip: rgb(255 255 255 / 0.08);
+      --chip-ring: rgb(255 255 255 / 0.18);
+      --discord-mention: rgb(120 132 255 / 0.2);
+      --summary-wash: rgb(255 255 255 / 0.07);
+      --alert-ring: rgb(255 255 255 / 0.14);
+      --tui-rule: rgb(255 255 255 / 0.14);
+      --row-hl: rgb(255 255 255 / 0.09);
+      --row-raised: rgb(255 255 255 / 0.04);
+      --row-raised-rim: rgb(255 255 255 / 0.1);
+      --mark-ring: rgb(255 255 255 / 0.42);
+      --home-bar: rgb(184 176 164 / 0.45);
+      --hover-wash: rgb(255 255 255 / 0.05);
+    }
+    :root:not([data-look]) [data-looks] { --base: var(--base-night); --fallback: var(--fallback-night, none); }
+    :root:not([data-look]) .hue-ink { color: var(--hue-night); }
+    :root:not([data-look]) [data-glow] { background: var(--glow-night); }
+  }
+}
+
+:root {
   --stone-sans: "Archivo", system-ui, sans-serif;
   --stone-gutter: clamp(16px, 2.2vw, 32px);
   /* Wide screens: past --stone-cap the page stops stretching. Every page's content keeps to one
@@ -30,11 +289,6 @@
   --stone-t-small: 13px;
   /* the display type's word gap: tracked in at -0.04em, its spaces need this back to read */
   --stone-display-word: 0.08em;
-
-  /* The one shared fix for text on glass: opaque inks, never alpha-blended, so a light behind
-     the glass can never pull them under 4.5:1. If the measured test fails, darken here only. */
-  --glass-ink-quiet: #5C5650;
-  --glass-ink-red: #8F3320;
 }
 
 /* ---- text on glass: every colour a text inside a frosted window takes ---- */
@@ -58,13 +312,13 @@
 [data-glass="frosted"] .term-body .text-theme-primary { color: var(--stone-ink); }
 /* already opaque and darker: kept (the terminal's output, as in the lab) */
 [data-glass="frosted"] .term-body,
-[data-glass="frosted"] .term-body .text-theme-secondary { color: #3a3632; }
+[data-glass="frosted"] .term-body .text-theme-secondary { color: var(--glass-ink-text); }
 /* ANNA's work line while she works, and the projects' artefacts: opaque and darker. The artefacts'
    quiet text (the alert's source, the report's keys, the reader's keys) sits over the projects'
-   brighter glows, where the shared quiet ink measured 4.0:1, so it takes the darker #4a453f */
+   brighter glows, where the shared quiet ink measured 4.0:1, so it takes the darker --glass-ink-2 */
 [data-glass="frosted"] .aw-work,
-[data-glass="frosted"] .pw-quiet { color: #4a453f; }
-[data-glass="frosted"] .pw-text { color: #3a3632; }
+[data-glass="frosted"] .pw-quiet { color: var(--glass-ink-2); }
+[data-glass="frosted"] .pw-text { color: var(--glass-ink-text); }
 [data-glass="frosted"] .pw-strong { color: var(--stone-ink); }
 /* the owner's messages in Henk's Signal chat: white on Signal's blue bubble */
 [data-glass="frosted"] .pw-me { color: #FFFFFF; }
@@ -116,7 +370,7 @@
 .art-window .art-levels { max-width: 600px; margin-top: 32px; }
 
 /* the block: contents, facts, numbers */
-.art-label { margin: 0 0 8px; font-size: var(--stone-t-small); font-weight: 600; color: #5C5650; }
+.art-label { margin: 0 0 8px; font-size: var(--stone-t-small); font-weight: 600; color: var(--label); }
 .art-toc ol { list-style: none; margin: 0; padding: 0; }
 .art-toc li { padding: 7px 0; border-top: 1px solid var(--stone-hair); font-size: 14.5px; line-height: 1.35; }
 .art-toc li:last-child { border-bottom: 1px solid var(--stone-hair); }
@@ -131,7 +385,7 @@
   margin: 28px 0 0; font-size: 14.5px; line-height: 1.4;
 }
 .art-stick > .art-facts:first-child { margin-top: 0; }
-.art-facts dt { font-size: var(--stone-t-small); font-weight: 600; color: #5C5650; }
+.art-facts dt { font-size: var(--stone-t-small); font-weight: 600; color: var(--label); }
 .art-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
 .art-facts a { color: var(--stone-ink); }
 .art-nums {
@@ -155,7 +409,7 @@
 .art-others li:last-child { border-bottom: 1px solid var(--stone-hair); }
 .art-others a { display: block; font: 700 19px/1.2 var(--stone-sans); letter-spacing: -0.015em; color: var(--stone-ink); text-decoration: none; text-wrap: balance; }
 .art-others a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
-.art-others time { display: block; margin-top: 4px; font-size: var(--stone-t-small); color: #5C5650; }
+.art-others time { display: block; margin-top: 4px; font-size: var(--stone-t-small); color: var(--label); }
 
 /* the prose on stone: Archivo, its h2s at the h3 scale. Overrides the drawing sheet's .prose
    (hanging heads, red markers, mono code), which the posts still use until they move here. */
@@ -175,7 +429,7 @@
 .art .prose a { color: var(--stone-ink); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 .art .prose ul, .art .prose ol { margin: 0 0 1.2em; padding-left: 1.2em; }
 .art .prose li { margin-bottom: 0.5em; padding-left: 0.2em; }
-.art .prose ul li::marker, .art .prose ol li::marker { content: normal; font: inherit; color: #5C5650; }
+.art .prose ul li::marker, .art .prose ol li::marker { content: normal; font: inherit; color: var(--label); }
 .art .prose blockquote { margin: 0 0 1em; padding: 2px 0 2px 18px; border-left: 1px solid var(--stone-hair); }
 .art .prose hr { border: 0; border-top: 1px solid var(--stone-hair); margin: 2em 0; }
 .art .prose code { font: 0.86em/1 ui-monospace, "JetBrains Mono", Menlo, monospace; color: var(--stone-ink); overflow-wrap: anywhere; }
@@ -197,7 +451,7 @@
   position: relative; z-index: 3; margin: 0; padding: 4px 20px 18px; border: 0; overflow-x: visible;
   font: 13.5px/1.65 ui-monospace, "JetBrains Mono", Menlo, monospace;
 }
-.art .prose .art-code pre, .art .prose .art-code pre * { color: #3a3632 !important; }
+.art .prose .art-code pre, .art .prose .art-code pre * { color: var(--glass-ink-text) !important; }
 @media (max-width: 760px) { .art .prose .art-code pre { padding: 2px 16px 16px; font-size: 12.5px; } }
 .art .prose img { max-width: 100%; height: auto; border: 0; }
 .art .prose th, .art .prose td { border: 1px solid var(--stone-hair); padding: 6px 10px; text-align: left; }
@@ -239,8 +493,8 @@
      starts at the column's edge and moves with the heading (wide-cap.e2e.mjs) */
   left: calc(var(--stone-gutter) * -1); top: -30%; width: min(78vw, 980px); height: 150%;
   background:
-    radial-gradient(closest-side at 32% 46%, rgb(var(--l1) / 0.42), rgb(var(--l1) / 0)),
-    radial-gradient(closest-side at 64% 62%, rgb(var(--l2) / 0.3), rgb(var(--l2) / 0));
+    radial-gradient(closest-side at 32% 46%, rgb(var(--l1) / var(--page-light-near)), rgb(var(--l1) / 0)),
+    radial-gradient(closest-side at 64% 62%, rgb(var(--l2) / var(--page-light-deep)), rgb(var(--l2) / 0));
   filter: blur(36px);
 }
 @media (max-width: 760px) { .page-light { left: -30%; width: 150%; } }
@@ -304,7 +558,7 @@
 .cv-table > div { display: grid; grid-template-columns: 9em minmax(0, 1fr); column-gap: 20px; padding: 13px 0; border-top: 1px solid var(--stone-hair); font-size: var(--stone-t-body); line-height: 1.45; }
 .cv-table dt { font-weight: 650; }
 .cv-table dd { margin: 0; color: var(--stone-ink-2); }
-.cv-note { display: block; font-size: var(--stone-t-small); color: #5C5650; }
+.cv-note { display: block; font-size: var(--stone-t-small); color: var(--label); }
 @media (max-width: 760px) {
   .bl-head .page-title { font-size: 64px; }
   .cv-top .cv-name { font-size: clamp(44px, 12vw, 56px); }
@@ -347,10 +601,10 @@
 .ct-body { position: relative; z-index: 3; padding: 22px 24px 24px; }
 .ct-form { display: flex; flex-direction: column; gap: 22px; }
 .ct-row { display: flex; flex-direction: column; gap: 6px; }
-.ct-row label { font-size: var(--stone-t-small); font-weight: 650; color: #3a3632; }
+.ct-row label { font-size: var(--stone-t-small); font-weight: 650; color: var(--glass-ink-text); }
 .ct-row input, .ct-row textarea {
   appearance: none; width: 100%; min-width: 0; margin: 0; padding: 10px 12px; border: 0; border-radius: 10px;
-  background: rgb(255 255 255 / 0.45); box-shadow: inset 0 0 0 1px rgb(17 17 16 / 0.55);
+  background: var(--field-fill); box-shadow: inset 0 0 0 1px var(--field-ring);
   font: 400 17px/1.45 var(--stone-sans); color: var(--stone-ink);
 }
 .ct-row textarea { resize: vertical; min-height: 9em; }
@@ -363,7 +617,7 @@
 }
 .ct-send:hover { background: var(--stone-ink-2); }
 .ct-send:disabled { cursor: progress; }
-.ct #statusMessage { margin: 0; font-size: 15px; line-height: 1.45; color: #3a3632; }
+.ct #statusMessage { margin: 0; font-size: 15px; line-height: 1.45; color: var(--glass-ink-text); }
 .ct #statusMessage[data-kind="error"] { color: var(--glass-ink-red); }
 /* the honeypot: off-screen, never display none, so bots still see it */
 .hp-field { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
@@ -440,7 +694,7 @@
 @media print {
   .page-light, .cv-actions { display: none !important; }
   .bl, .cv { padding: 0; overflow: visible; }
-  .cv, .cv a, .cv h1, .cv h2, .cv h3, .cv h4, .cv-years, .cv-years b, .cv-client, .cv-row p, .cv-summary, .cv-role, .cv-group, .cv-table dd, .cv-note { color: #000; }
+  .cv, .cv a, .cv h1, .cv-top .cv-name, .cv h2, .cv h3, .cv h4, .cv-years, .cv-years b, .cv-client, .cv-row p, .cv-summary, .cv-role, .cv-group, .cv-table dd, .cv-note { color: #000; }
   .cv-row, .cv-table > div { break-inside: avoid; }
   .cv-exp, .cv-more { margin-top: 28px; }
 }
