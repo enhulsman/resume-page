@@ -32,7 +32,8 @@ const isAnna = path === annaLead.href;
 const cardId = isAnna ? "anna" : detail?.id;
 const ci = glassCards.findIndex((c) => c.id === cardId);
 const index = ci >= 0 ? String(ci + 1).padStart(2, "0") : undefined;
-const hue = ci >= 0 ? hueInk(glassCards[ci]) : undefined;
+// its hue ink in both looks; stone.css shows the look's (.hue-ink)
+const hue = ci >= 0 ? { day: hueInk(glassCards[ci], "day"), night: hueInk(glassCards[ci], "night") } : undefined;
 
 // every built project route has an entry (tests/inner-pages.test.mjs); a route without one gets none
 const moments = innerGlass[path] ?? [];

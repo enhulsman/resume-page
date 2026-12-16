@@ -17,8 +17,13 @@
 //
 // Without WebGL the light's panes keep the card's ground and a soft gradient of its light; the wash
 // panes keep the ground alone, so the text half stays plain.
+//
+// Both looks ride on every pane and on the card's own ground (openspec day-night, design decision 4):
+// the night set in data-night beside the day's attributes, and the pairs --base-day/--base-night,
+// --fallback-day/--fallback-night; stone.css picks the look's (`[data-looks]`). The .pc link paints the
+// ground behind the text from the same pair.
 import "../../styles/stone.css";
-import { fallbackFor, phoneBand, type GlassCard } from "../../config/glass.ts";
+import { bandTune, fallbackFor, lightSet, shiftTune, type GlassCard } from "../../config/glass.ts";
 
 interface Props {
   /** The project's ribbed light (`projectLights[id].card`). */
@@ -38,30 +43,37 @@ interface Props {
 const { card, id, index, title, href, status, text, dims } = Astro.props;
 
 type Tune = NonNullable<GlassCard["tune"]>;
-/** The card's light moved by (dx, dy) study px and scaled by k, every layer alike. */
-const shift = (dx: number, dy = 0, k = 1, tune: Tune = card.tune ?? []): Tune => tune.map((t) => (t ? { ...t, dx: (t.dx ?? 0) + dx, dy: (t.dy ?? 0) + dy, scale: (t.scale ?? 1) * k } : t));
+const night = lightSet(card, "night");
 /** Every layer of the light off: the pane holds its ground and the faint wash only. */
-const band = phoneBand(id);
 const washOnly: Tune = [0, 1, 2, 3].map(() => ({ set: { opacity: 0 } }));
-const pane = (tune: Tune, light: boolean) => ({
+/** A pane's tune in each look: the text halves hold the wash only; the light's half and the phone band the light, moved. */
+const tunes = {
+  wash: { day: washOnly, night: washOnly },
+  half: { day: shiftTune(card.tune ?? [], 28), night: shiftTune(night.tune ?? [], 28) },
+  band: { day: bandTune(card, id, "day"), night: bandTune(card, id, "night") },
+};
+const ground = (rgb: number[]) => `rgb(${rgb.join(" ")})`;
+const pane = ({ day, night: nightTune }: { day: Tune; night: Tune }, light: boolean) => ({
   "data-glass": "ribbed",
+  "data-looks": "",
   "data-light": card.light,
   "data-base": JSON.stringify(card.base),
-  "data-tune": JSON.stringify(tune),
+  "data-tune": JSON.stringify(day),
   "data-distance": card.distance,
   "data-wash": JSON.stringify(card.wash),
+  "data-night": JSON.stringify({ ...night, tune: nightTune }),
   // no readout to keep quiet
   "data-quiet": "off",
   "aria-hidden": "true",
-  style: `--base: rgb(${card.base.join(" ")}); --fallback: ${light ? fallbackFor(card) : "none"}`,
+  style: `--base-day: ${ground(card.base)}; --base-night: ${ground(night.base)}; --fallback-day: ${light ? fallbackFor(card, "day") : "none"}; --fallback-night: ${light ? fallbackFor(card, "night") : "none"}`,
 });
 ---
-<a class="pc" href={href} data-project={id} style={`--base: rgb(${card.base.join(" ")})`}>
-  <span class="glass-card pc-pane pc-left" {...pane(washOnly, false)}><canvas aria-hidden="true"></canvas></span>
-  <span class="glass-card pc-pane pc-under" {...pane(washOnly, false)}><canvas aria-hidden="true"></canvas></span>
-  <span class="glass-card pc-pane pc-light" {...pane(shift(28), true)}><canvas aria-hidden="true"></canvas></span>
-  <span class="glass-card pc-pane pc-wash" {...pane(washOnly, false)}><canvas aria-hidden="true"></canvas></span>
-  <span class="glass-card pc-pane pc-band" {...pane(shift(band.dx, band.dy, band.k, band.tune), true)}><canvas aria-hidden="true"></canvas></span>
+<a class="pc" href={href} data-project={id} data-looks style={`--base-day: ${ground(card.base)}; --base-night: ${ground(night.base)}`}>
+  <span class="glass-card pc-pane pc-left" {...pane(tunes.wash, false)}><canvas aria-hidden="true"></canvas></span>
+  <span class="glass-card pc-pane pc-under" {...pane(tunes.wash, false)}><canvas aria-hidden="true"></canvas></span>
+  <span class="glass-card pc-pane pc-light" {...pane(tunes.half, true)}><canvas aria-hidden="true"></canvas></span>
+  <span class="glass-card pc-pane pc-wash" {...pane(tunes.wash, false)}><canvas aria-hidden="true"></canvas></span>
+  <span class="glass-card pc-pane pc-band" {...pane(tunes.band, true)}><canvas aria-hidden="true"></canvas></span>
   <div class="pc-text">
     <div class="pc-top">
       <h3 class="pc-title">{title}</h3>

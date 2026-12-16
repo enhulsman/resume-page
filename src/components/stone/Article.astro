@@ -17,9 +17,9 @@ import { pageWords } from "../../config/pages.ts";
 interface Props {
   title: string;
   lead?: string;
-  /** The project's hero-card index ("02") and its hue ink, where it has a card. */
+  /** The project's hero-card index ("02") and its hue ink in each look, where it has a card. */
   index?: string;
-  hue?: string;
+  hue?: { day: string; night: string };
   facts: Fact[];
   numbers?: Stat[];
   /** The glass moment the window slot holds, as `innerGlass` names it. */
@@ -36,7 +36,7 @@ const w = pageWords.article;
 
 <article class:list={["art", hasWindow ? "has-window" : "no-window"]}>
   <header class="art-head">
-    {index && <span class="art-idx" aria-hidden="true" style={hue && `color: ${hue}`}>{index}</span>}
+    {index && <span class:list={["art-idx", hue && "hue-ink"]} aria-hidden="true" style={hue && `--hue-day: ${hue.day}; --hue-night: ${hue.night}`}>{index}</span>}
     <h1 class="art-title">{title}</h1>
     {lead && <p class="art-lead">{lead}</p>}
   </header>

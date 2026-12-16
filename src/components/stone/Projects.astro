@@ -26,9 +26,10 @@ const rowOf = (id: string) => {
 };
 const chapters = projectChapters.map((id) => ({ id, row: rowOf(id) }));
 const rest = rows.filter((r) => !(projectChapters as readonly string[]).includes(r.id ?? ""));
+/** A hero card's index in its card's hue ink, both looks carried; stone.css shows the look's (.hue-ink). */
 const ink = (id?: string) => {
   const c = glassCards.find((x) => x.id === id);
-  return c ? `color: ${hueInk(c)}` : undefined;
+  return c ? `--hue-day: ${hueInk(c, "day")}; --hue-night: ${hueInk(c, "night")}` : undefined;
 };
 const all = siteNav.links.find((l) => l.id === "projects")!;
 ---
@@ -39,7 +40,7 @@ const all = siteNav.links.find((l) => l.id === "projects")!;
     {chapters.map(({ id, row }) => (
       <article class:list={["pj-chapter", "pj-entry", `pj-${id}`]} data-glass-moment={id}>
         <div class="pj-text">
-          {row.index && <span class="idx" aria-hidden="true" style={ink(row.id)}>{row.index}</span>}
+          {row.index && <span class:list={["idx", ink(row.id) && "hue-ink"]} aria-hidden="true" style={ink(row.id)}>{row.index}</span>}
           <h3 class="title"><a href={row.href}>{row.title}</a></h3>
           <p class="what">{row.what}</p>
           {row.number && <p class="num"><span class="value">{row.number.value}</span><span class="label">{row.number.label}</span></p>}
@@ -51,7 +52,7 @@ const all = siteNav.links.find((l) => l.id === "projects")!;
     <ol class="stone-rows pj-rows">
       {rest.map((r) => (
         <li class="row pj-entry">
-          {r.index ? <span class="idx" aria-hidden="true" style={ink(r.id)}>{r.index}</span> : <span class="idx-none"></span>}
+          {r.index ? <span class:list={["idx", ink(r.id) && "hue-ink"]} aria-hidden="true" style={ink(r.id)}>{r.index}</span> : <span class="idx-none"></span>}
           <div class="body">
             <h3 class="title"><a href={r.href}>{r.title}</a></h3>
             <p class="what">{r.what}</p>

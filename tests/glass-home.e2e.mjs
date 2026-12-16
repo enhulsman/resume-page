@@ -126,39 +126,47 @@ test('no WebGL: no error, every card keeps its link and a soft gradient of its l
   assert.deepEqual(errors, []);
 });
 
-test('card text reads at 4.5:1 at 20 moments of the loop: title, index and readout on every card', async () => {
+// By day and then by night, the look switched in the same page (openspec day-night, task 5.3:
+// glass-material "Card text across the loop").
+test('card text reads at 4.5:1 at 20 moments of the loop: title, index and readout on every card, by day and by night', async () => {
   const { context, page } = await open('?t=2.4');
-  const worst = await page.evaluate((cardsSel) => {
-    const parse = (s) => s.match(/[\d.]+/g).slice(0, 3).map(Number);
-    const lin = (c) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
-    const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-    const ratio = (a, b) => { const la = lum(a), lb = lum(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); };
-    const cards = [...document.querySelectorAll(cardsSel)];
-    const out = {};
-    for (let k = 0; k < 20; k++) {
-      const t = (10 * k) / 20;
-      window.__glass.at(t);
-      for (const [ci, card] of cards.entries()) {
-        const cv = card.querySelector('canvas'), x = cv.getContext('2d');
-        const cb = card.getBoundingClientRect(), sx = cv.width / cb.width, sy = cv.height / cb.height;
-        for (const sel of ['.title', '.idx', '.readout']) {
-          const el = card.querySelector(sel);
-          const ink = parse(getComputedStyle(el).color);
-          const r = el.getBoundingClientRect();
-          const x0 = Math.max(0, Math.floor((r.left - cb.left) * sx)), y0 = Math.max(0, Math.floor((r.top - cb.top) * sy));
-          const w = Math.max(1, Math.ceil(r.width * sx)), h = Math.max(1, Math.ceil(r.height * sy));
-          const d = x.getImageData(x0, y0, w, h).data;
-          let lo = Infinity;
-          for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 250) lo = Math.min(lo, ratio(ink, [d[i], d[i + 1], d[i + 2]]));
-          const key = `card ${ci + 1} ${sel}`;
-          if (!(key in out) || lo < out[key].ratio) out[key] = { ratio: lo, t };
+  const worst = {};
+  for (const look of ['day', 'night']) {
+    await turn(page, look);
+    await page.waitForFunction((l) => window.__glass.look === l, look);
+    const w = await page.evaluate((cardsSel) => {
+      const parse = (s) => s.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const lin = (c) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+      const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      const ratio = (a, b) => { const la = lum(a), lb = lum(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); };
+      const cards = [...document.querySelectorAll(cardsSel)];
+      const out = {};
+      for (let k = 0; k < 20; k++) {
+        const t = (10 * k) / 20;
+        window.__glass.at(t);
+        for (const [ci, card] of cards.entries()) {
+          const cv = card.querySelector('canvas'), x = cv.getContext('2d');
+          const cb = card.getBoundingClientRect(), sx = cv.width / cb.width, sy = cv.height / cb.height;
+          for (const sel of ['.title', '.idx', '.readout']) {
+            const el = card.querySelector(sel);
+            const ink = parse(getComputedStyle(el).color);
+            const r = el.getBoundingClientRect();
+            const x0 = Math.max(0, Math.floor((r.left - cb.left) * sx)), y0 = Math.max(0, Math.floor((r.top - cb.top) * sy));
+            const w = Math.max(1, Math.ceil(r.width * sx)), h = Math.max(1, Math.ceil(r.height * sy));
+            const d = x.getImageData(x0, y0, w, h).data;
+            let lo = Infinity;
+            for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 250) lo = Math.min(lo, ratio(ink, [d[i], d[i + 1], d[i + 2]]));
+            const key = `card ${ci + 1} ${sel}`;
+            if (!(key in out) || lo < out[key].ratio) out[key] = { ratio: lo, t };
+          }
         }
       }
-    }
-    return out;
-  }, CARDS);
+      return out;
+    }, CARDS);
+    for (const [k, v] of Object.entries(w)) worst[`${look} ${k}`] = v;
+  }
   await context.close();
-  assert.equal(Object.keys(worst).length, 12);
+  assert.equal(Object.keys(worst).length, 24);
   for (const [k, { ratio, t }] of Object.entries(worst)) assert.ok(ratio >= 4.5, `${k}: ${ratio.toFixed(2)}:1 at t = ${t}`);
 });
 
@@ -645,7 +653,7 @@ async function artefactsDone(page) {
 
 // By day and then by night, the look switched in the same page (openspec day-night, task 4.3:
 // glass-material "Window text, measured").
-test('window text reads at 4.5:1, measured: every window, its title, ANNA\'s work line, the artefacts, the terminal\'s prompt, dim text and errors after ls, the grain on, by day and by night', async (t) => {
+test('window text reads at 4.5:1, measured: every window, its title, ANNA\'s work line, the artefacts, the terminal\'s prompt, dim text and errors after ls, the grain on, by day and by night', async () => {
   const { context, page, errors } = await open(`?t=2.4&chat=${END}&speed=10`);
   await annaDone(page);
   await frames(page, 4);
@@ -679,20 +687,14 @@ test('window text reads at 4.5:1, measured: every window, its title, ANNA\'s wor
     all.push(...[...anna.map((w) => ({ ...w, id: 'anna' })), ...projects, ...term.map((w) => ({ ...w, id: 'terminal' }))].map((w) => ({ ...w, look })));
   }
   await context.close();
-  // the terminal by night waits for its reflection's night sets (group 5): its lit panes still draw
-  // the day's grounds behind the text; without them its text measured 4.66:1 and more (group 4)
-  const waits = (w) => w.look === 'night' && w.id === 'terminal';
   // the window titles are the one shared quiet ink (the 0.55 and 0.66 alpha inks are gone)
   for (const tl of all.filter((w) => w.sel === '.glass-title')) {
     assert.equal(parseColor(tl.color)[3], 1, `title ink is opaque: ${tl.color}`);
-    if (!waits(tl)) assert.ok(tl.ratio >= 4.5, `${tl.look} ${tl.id} title: ${tl.ratio}:1`);
+    assert.ok(tl.ratio >= 4.5, `${tl.look} ${tl.id} title: ${tl.ratio}:1`);
   }
-  const low = all.filter((w) => w.ratio < 4.5 && !waits(w));
+  // the terminal by night included: its reflection draws the cards' night sets (group 5)
+  const low = all.filter((w) => w.ratio < 4.5);
   assert.deepEqual(low, [], JSON.stringify(low));
-  await t.test('the terminal by night', { todo: 'the reflection\'s night sets arrive in group 5 (5.4 to 5.6)' }, () => {
-    const lowT = all.filter((w) => w.ratio < 4.5 && waits(w));
-    assert.deepEqual(lowT, [], JSON.stringify(lowT));
-  });
   assert.deepEqual(errors, []);
 });
 

@@ -212,13 +212,8 @@ for (const path of STONE_ROUTES) {
     for (const look of ['day', 'night']) for (const [width] of WIDTHS) assert.ok(results.filter((r) => r.look === look && r.width === width).length >= 5, `${path} ${look} ${width}: texts measured`);
     assert.ok(results.some((r) => r.where.startsWith('p') && r.width === 1440), `${path}: the footer's line and other paragraphs measured`);
     const low = (rs) => rs.filter((r) => r.ratio < 4.5).map(({ look, width, where, text, color, ratio }) => ({ look, width, where, text, color, ratio }));
-    assert.deepEqual(low(results.filter((r) => !(r.hue && r.look === 'night'))), [], `${path}: every text on stone at 4.5:1`);
-    const hue = results.filter((r) => r.hue && r.look === 'night');
-    if (hue.length) {
-      await t.test(`${path}: the hue inks by night`, { todo: 'the hue inks\' night colour arrives in group 5 (5.5)' }, () => {
-        assert.deepEqual(low(hue), []);
-      });
-    }
+    // the hue inks by night included (group 5, 5.5)
+    assert.deepEqual(low(results), [], `${path}: every text on stone at 4.5:1`);
     assert.deepEqual(errors, []);
   });
 }
@@ -441,14 +436,14 @@ test('A dark body, still glass: every frosted window by night, dark and transluc
 
 test('No day wash left inside: no white wash and no ink-coloured shadow or border in any frosted window by night', async (t) => {
   await glassData();
-  const bad = [], minis = [];
+  const bad = [];
   for (const path of GLASS_ROUTES) {
     for (const w of G[path].night) {
       const ink = rgbOf(w.ink).join();
       for (const el of w.inside) {
         const c = parseColor(el.bg);
-        // a pane of the terminal's reflection draws its card's ground: the cards' night sets are group 5's
-        if (el.mini) { if (c && c[3] >= 0.2 && c.slice(0, 3).every((v) => v >= 200)) minis.push(`${path} ${el.el}: background ${el.bg}`); continue; }
+        // a pane of the terminal's reflection draws its card's night ground (group 5)
+        if (el.mini) { if (c && c[3] >= 0.2 && c.slice(0, 3).every((v) => v >= 200)) bad.push(`${path} ${el.el}: background ${el.bg}`); continue; }
         if (c && c[3] >= 0.2 && c.slice(0, 3).every((v) => v >= 200) && c.slice(0, 3).join() !== ink) bad.push(`${path} ${el.el}: background ${el.bg}`);
         if (/rgba?\(17, 17, 16[,)]/.test(el.shadow)) bad.push(`${path} ${el.el}: box-shadow ${el.shadow}`);
         for (const bc of el.borders) if (/^rgba?\(17, 17, 16[,)]/.test(bc)) bad.push(`${path} ${el.el}: border ${bc}`);
@@ -456,9 +451,6 @@ test('No day wash left inside: no white wash and no ink-coloured shadow or borde
     }
   }
   assert.deepEqual(bad, []);
-  await t.test('the terminal\'s reflection by night', { todo: 'the cards\' night sets arrive in group 5 (5.4 to 5.6)' }, () => {
-    assert.deepEqual(minis, []);
-  });
 });
 
 test('The day\'s glass did not move: the homepage\'s windows at 0.42, the project windows at 0.32, by day', async () => {

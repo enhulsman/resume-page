@@ -56,10 +56,10 @@ async function width(page, w, h = w <= 400 ? 844 : 900) {
 
 // ---------- the loop: one context, only the panes that show ----------
 
-test('One context, and only what shows: one WebGL context; at 1440 and at 390 the visible panes are lit and drawn, the hidden never', async () => {
+test('One context, and only what shows: exactly one context draws the panes; at 1440 and at 390 the visible panes are lit and drawn, the hidden never', async () => {
   // which panes draw is all this reads: at half the device pixels each draw costs a quarter
   const page = await load('?guard=off', { motion: 'no-preference', init: [countGL], scale: 0.5 });
-  assert.equal(await page.evaluate(() => window.__glCanvases.size), 1, 'one WebGL context on the page');
+  assert.equal(await page.evaluate(() => window.__glCanvases.size), 1, 'exactly one context draws the panes');
   const panes = () => page.$$eval('[data-glass="ribbed"]', (ps) => ps.map((p) => ({ shown: getComputedStyle(p).display !== 'none', lit: p.classList.contains('lit'), card: !!p.closest('.pc') })));
   const draws = () => page.evaluate(() => window.__glass.draws);
   // 30 frames in all, every row of cards scrolled into view in turn

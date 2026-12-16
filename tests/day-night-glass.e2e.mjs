@@ -1,1 +1,436 @@
-// Placeholder (openspec day-night), filled in by groups 5 and 9 (tasks 5.2, 9.2): the lights by night in the browser.
+// The lights by night in a real browser (openspec day-night, task 5.2): glass-material "Both sets in
+// the page", "Lamps by night", "The hue ink in the page", "Night at load", "The look changes while
+// the loop is held", "Panes off screen", "Printing", "WebGL unavailable, by night"; day-night "No
+// JavaScript, dark device" (the cards and the hue ink; the body and the glows are in
+// tests/day-night-tokens.e2e.mjs). "Never more than two" joins this file in task 9.2.
+// Needs a running site:
+//   BASE=http://127.0.0.1:4321 node --test tests/day-night-glass.e2e.mjs
+//
+// One context per route and situation, reused across widths and looks: loaded by day, measured,
+// switched to night in the same page (tests/lib/look.mjs `turn`); a test that needs night from the
+// first paint stores it first (`withLook`). Light-sensitive reads hold the light with `?t=` or
+// `__glass.at(t)`. Every wait is on state (__glassReady, __glass.look, frames), never a fixed sleep.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { useBrowser, SWIFTSHADER } from './lib/browser.mjs';
+import { CARDS, noGL, frames, shots, arrived } from './lib/glass-page.mjs';
+import { withLook, turn } from './lib/look.mjs';
+import { parseColor, contrast } from './lib/contrast.mjs';
+import { glassCards, projectLights, hueInk, lightSet } from '../src/config/glass.ts';
+
+const BASE = process.env.BASE || 'http://localhost:4321';
+const PANES = '[data-glass="ribbed"]';
+const PC = '[data-glass-moment="project-cards"] .pc';
+
+const pw = useBrowser({ args: SWIFTSHADER });
+
+// ---- shared pages: one context per route and situation, closed after the file ----
+
+const shared = new Map();
+const opened = [];
+/**
+ * The page at `path` in its own context (made once per key, then reused): `look` stored before the
+ * first paint when given, `init` scripts before any page script, `ready` waits for __glassReady.
+ */
+async function pageFor(key, path, { width = 1440, height = 900, reducedMotion = 'no-preference', look, init = [], ready = true, javaScriptEnabled = true, colorScheme } = {}) {
+  if (shared.has(key)) return shared.get(key);
+  const context = await pw.browser.newContext({ viewport: { width, height }, reducedMotion, javaScriptEnabled, ...(colorScheme ? { colorScheme } : {}) });
+  if (look) await withLook(context, look);
+  for (const s of init) await context.addInitScript(s);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(`${BASE}${path}`, { waitUntil: 'load' });
+  if (javaScriptEnabled) {
+    await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' });
+    await page.evaluate(() => document.fonts.ready);
+    if (ready) await page.waitForFunction(() => window.__glassReady === true);
+  }
+  const r = { context, page, errors };
+  shared.set(key, r);
+  opened.push(r);
+  return r;
+}
+after(async () => {
+  for (const { context } of opened) await context.close().catch(() => {});
+  const errors = opened.flatMap((o) => o.errors);
+  assert.deepEqual(errors, [], 'no error on any page');
+});
+
+async function size(page, w, h = w <= 400 ? 844 : 900) {
+  await page.setViewportSize({ width: w, height: h });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await frames(page, 3);
+}
+/** The panes draw from the look's set: wait until panes.js reports it. */
+const glassLook = (page, look) => page.waitForFunction((l) => window.__glass?.look === l, look);
+const rgb = (s) => { const c = parseColor(s); return c && c.slice(0, 3).map(Math.round); };
+
+/**
+ * In the page: every ribbed pane, in page order, with whether it shows at this width, whether it
+ * holds a lamp (a layer of its light drawn; the /projects text halves hold only the faint wash), its
+ * night ground, and whether it is a hero card.
+ */
+const paneList = () => [...document.querySelectorAll('[data-glass="ribbed"]')].map((el, i) => {
+  const cs = getComputedStyle(el);
+  const night = JSON.parse(el.dataset.night);
+  return {
+    i,
+    shown: cs.display !== 'none' && !!el.offsetParent && el.getBoundingClientRect().width > 0,
+    lamp: (night.tune ?? []).some((t) => t?.set?.opacity !== 0),
+    ground: night.base,
+    hero: !!el.closest('[data-glass-moment="hero"]'),
+    mini: el.classList.contains('mini'),
+    where: el.closest('[data-project]')?.dataset.project ?? el.closest('[data-glass-moment]')?.dataset.glassMoment,
+    cls: el.className,
+  };
+});
+
+/** In the page: one pixel of each listed pane's canvas, `fx`/`fy` of the way in from its top left. */
+const cornerOf = ([is, fx, fy]) => {
+  const ps = [...document.querySelectorAll('[data-glass="ribbed"]')];
+  return is.map((i) => {
+    const cv = ps[i].querySelector('canvas');
+    const d = cv.getContext('2d').getImageData(Math.round(cv.width * fx), Math.round(cv.height * fy), 1, 1).data;
+    return [d[0], d[1], d[2], d[3]];
+  });
+};
+const heroIndexes = async (page) => (await page.evaluate(paneList)).filter((p) => p.hero).map((p) => p.i);
+
+// ---------- glass-material "Both sets in the page" ----------
+
+/** In the page: every pane's day attributes, its night set and its four custom properties; every .pc's pair; every inline --base or --fallback. */
+const setsInPage = () => ({
+  panes: [...document.querySelectorAll('[data-glass="ribbed"]')].map((el) => {
+    let night = null;
+    try { night = JSON.parse(el.dataset.night); } catch { /* reported as null */ }
+    return {
+      where: el.closest('[data-project]')?.dataset.project ?? el.closest('[data-glass-moment]')?.dataset.glassMoment,
+      looks: el.hasAttribute('data-looks'),
+      base: el.dataset.base, wash: el.dataset.wash, distance: el.dataset.distance, night,
+      props: ['--base-day', '--base-night', '--fallback-day', '--fallback-night'].map((p) => el.style.getPropertyValue(p).trim()),
+    };
+  }),
+  pcs: [...document.querySelectorAll('.pc')].map((el) => ({ id: el.dataset.project, looks: el.hasAttribute('data-looks'), props: ['--base-day', '--base-night'].map((p) => el.style.getPropertyValue(p).trim()) })),
+  inline: [...document.querySelectorAll('[style]')].filter((el) => /(^|;)\s*--(base|fallback)\s*:/.test(el.getAttribute('style'))).map((el) => `${el.tagName}.${el.className}: ${el.getAttribute('style').slice(0, 80)}`),
+});
+
+test('Both sets in the page: every pane on the homepage and /projects carries the day attributes, data-night and both pairs; every .pc both grounds; no inline --base or --fallback', async () => {
+  const home = await pageFor('home', '/?t=2.4');
+  const projects = await pageFor('projects', '/projects?t=2.4', { reducedMotion: 'reduce' });
+  for (const [name, page] of [['/', home.page], ['/projects', projects.page]]) {
+    const s = await page.evaluate(setsInPage);
+    assert.ok(s.panes.length >= 4, `${name}: ${s.panes.length} panes`);
+    for (const [i, p] of s.panes.entries()) {
+      const at = `${name} pane ${i} (${p.where})`;
+      assert.ok(p.base && p.wash && p.distance, `${at}: data-base, data-wash and data-distance`);
+      assert.ok(p.looks, `${at}: data-looks`);
+      assert.ok(p.night && Array.isArray(p.night.base) && p.night.wash && typeof p.night.distance === 'number', `${at}: data-night with base, wash and distance (${JSON.stringify(p.night)})`);
+      p.props.forEach((v, k) => assert.ok(v, `${at}: ${['--base-day', '--base-night', '--fallback-day', '--fallback-night'][k]}`));
+    }
+    assert.deepEqual(s.inline, [], `${name}: no inline --base or --fallback`);
+    if (name === '/') {
+      // the hero's four as config has them, by day and by night
+      const hero = s.panes.filter((p) => p.where === 'hero');
+      assert.equal(hero.length, 4);
+      hero.forEach((p, i) => {
+        const c = glassCards[i];
+        assert.equal(p.base, JSON.stringify(c.base), `${c.id}: data-base as before`);
+        assert.equal(p.wash, JSON.stringify(c.wash), `${c.id}: data-wash as before`);
+        assert.equal(+p.distance, c.distance, `${c.id}: data-distance as before`);
+        assert.deepEqual(p.night, JSON.parse(JSON.stringify(lightSet(c, 'night'))), `${c.id}: data-night is its night set`);
+        assert.equal(p.props[0].replace(/\s+/g, ' '), `rgb(${c.base.join(' ')})`);
+        assert.equal(p.props[1].replace(/\s+/g, ' '), `rgb(${c.night.base.join(' ')})`);
+      });
+    } else {
+      assert.ok(s.pcs.length >= 8, `${s.pcs.length} cards`);
+      for (const pc of s.pcs) {
+        const card = projectLights[pc.id].card;
+        assert.ok(pc.looks, `${pc.id}: data-looks`);
+        assert.deepEqual(pc.props.map((v) => v.replace(/\s+/g, ' ')), [`rgb(${card.base.join(' ')})`, `rgb(${card.night.base.join(' ')})`], `${pc.id}: both grounds`);
+      }
+    }
+  }
+});
+
+// ---------- glass-material "Lamps by night" ----------
+
+/**
+ * In the page, by night: the light drawn at 20 moments of the loop; per lamp pane that shows, the
+ * brightest pixel's rise over its night ground (the largest over channels and moments), and the
+ * brightest channel of its top-left corner pixel at any moment.
+ */
+const lampsAcrossTheLoop = () => {
+  const ps = [...document.querySelectorAll('[data-glass="ribbed"]')];
+  const info = ps.map((el, i) => {
+    const night = JSON.parse(el.dataset.night);
+    const cs = getComputedStyle(el);
+    return { i, el, ground: night.base, lamp: (night.tune ?? []).some((t) => t?.set?.opacity !== 0), shown: cs.display !== 'none' && !!el.offsetParent, where: el.closest('[data-project]')?.dataset.project ?? el.closest('[data-glass-moment]')?.dataset.glassMoment, cls: el.className };
+  }).filter((p) => p.lamp && p.shown);
+  const out = info.map((p) => ({ i: p.i, where: p.where, cls: p.cls, rise: -999, corner: 0 }));
+  for (let k = 0; k < 20; k++) {
+    window.__glass.at((10 * k) / 20);
+    info.forEach((p, j) => {
+      const cv = p.el.querySelector('canvas');
+      const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height).data;
+      let rise = -999;
+      for (let q = 0; q < d.length; q += 8) if (d[q + 3] > 250) rise = Math.max(rise, d[q] - p.ground[0], d[q + 1] - p.ground[1], d[q + 2] - p.ground[2]);
+      const cx = Math.round(cv.width * 0.05), cy = Math.round(cv.height * 0.05), c = (cy * cv.width + cx) * 4;
+      out[j].rise = Math.max(out[j].rise, rise);
+      out[j].corner = Math.max(out[j].corner, d[c], d[c + 1], d[c + 2]);
+    });
+  }
+  return out;
+};
+
+test('Lamps by night: on the homepage at 1440 and /projects at 1440 and 390, every lit pane\'s brightest pixel rises 90 levels over its night ground, its corner stays under 110', async () => {
+  const fails = [];
+  const measured = [];
+  const home = await pageFor('home', '/?t=2.4');
+  await size(home.page, 1440);
+  await turn(home.page, 'night');
+  await glassLook(home.page, 'night');
+  measured.push(...(await home.page.evaluate(lampsAcrossTheLoop)).map((r) => ({ ...r, at: '/ 1440' })));
+  const projects = await pageFor('projects', '/projects?t=2.4', { reducedMotion: 'reduce' });
+  await turn(projects.page, 'night');
+  await glassLook(projects.page, 'night');
+  for (const w of [1440, 390]) {
+    await size(projects.page, w);
+    measured.push(...(await projects.page.evaluate(lampsAcrossTheLoop)).map((r) => ({ ...r, at: `/projects ${w}` })));
+  }
+  for (const page of [home.page, projects.page]) { await size(page, 1440); await turn(page, 'day'); }
+  assert.ok(measured.filter((m) => m.at === '/ 1440').length >= 4, 'the hero\'s four measured');
+  assert.ok(measured.filter((m) => m.at === '/projects 1440').length >= 9, 'a lamp per card at 1440');
+  assert.ok(measured.filter((m) => m.at === '/projects 390').length >= 9, 'a lamp per card at 390');
+  for (const m of measured) {
+    if (m.rise < 90) fails.push(`${m.at} ${m.where} pane ${m.i}: brightest rises ${m.rise} levels`);
+    if (m.corner >= 110) fails.push(`${m.at} ${m.where} pane ${m.i}: corner reaches ${m.corner}`);
+  }
+  console.log('lamps by night:', JSON.stringify(measured.map(({ at, where, i, rise, corner }) => [at, where, i, rise, corner])));
+  assert.deepEqual(fails, []);
+});
+
+// ---------- glass-material "The hue ink in the page" ----------
+
+/** In the page: every element with the class hue-ink, its text and computed colour; every index still coloured inline. */
+const hueInks = () => ({
+  look: document.documentElement.getAttribute('data-look'),
+  inks: [...document.querySelectorAll('.hue-ink')].map((el) => ({ text: el.textContent.trim(), color: getComputedStyle(el).color, cls: el.className })),
+  inline: [...document.querySelectorAll('.idx, .pi-idx, .art-idx, .art-proj-idx')].filter((el) => /(^|;)\s*color\s*:/.test(el.getAttribute('style') ?? '')).map((el) => el.className),
+});
+const HUE_ROUTES = [['/', '/?t=2.4', 'home', 3], ['/projects', '/projects?t=2.4', 'projects', 1], ['/projects/Henk', '/projects/Henk', 'henk', 1], ['/blog/henk-watchdog', '/blog/henk-watchdog', 'post', 1]];
+for (const [name, path, key, least] of HUE_ROUTES) {
+  test(`The hue ink in the page: ${name}, by day and by night, each index in its card's hue ink for the look`, async () => {
+    const opts = key === 'projects' ? { reducedMotion: 'reduce' } : key === 'home' ? {} : { reducedMotion: 'reduce', ready: false };
+    const { page } = await pageFor(key, path, opts);
+    for (const look of ['day', 'night']) {
+      await turn(page, look);
+      // under reduced motion every colour still runs a 0.01 ms transition (overzicht.css): read once none runs
+      await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition && a.playState === 'running'));
+      const { inks, inline, look: root } = await page.evaluate(hueInks);
+      assert.equal(root, look, `${name}: the root carries ${look}`);
+      assert.deepEqual(inline, [], `${name}: no index coloured inline`);
+      assert.ok(inks.length >= least, `${name} ${look}: ${inks.length} hue inks`);
+      for (const ink of inks) {
+        const card = glassCards[+ink.text - 1];
+        assert.ok(card, `${name}: "${ink.text}" is a hero card's index`);
+        assert.deepEqual(rgb(ink.color), rgb(hueInk(card, look)), `${name} ${look}: "${ink.text}" (${ink.cls}) in ${card.id}'s ${look} ink`);
+      }
+    }
+    await turn(page, 'day');
+  });
+}
+
+// ---------- glass-material "Night at load" ----------
+
+test('Night at load: the homepage stored at night, __glass.look is night and every hero card\'s corner is dark', async () => {
+  const { page } = await pageFor('home-night', '/?t=2.4', { look: 'night' });
+  assert.equal(await page.evaluate(() => window.__glass.look), 'night');
+  const corners = await page.evaluate(cornerOf, [await heroIndexes(page), 0.05, 0.05]);
+  assert.equal(corners.length, 4);
+  corners.forEach((c, i) => assert.ok(c[3] > 250 && c.slice(0, 3).every((v) => v < 110), `${glassCards[i].id}: corner ${c}`));
+});
+
+// ---------- glass-material "Printing" ----------
+
+test('Printing: the homepage stored at night prints its panes by day, and turns back to night on screen', async () => {
+  const { page } = await pageFor('home-night', '/?t=2.4', { look: 'night' });
+  const hero = await heroIndexes(page);
+  try {
+    await page.emulateMedia({ media: 'print' });
+    await glassLook(page, 'day');
+    const corners = await page.evaluate(cornerOf, [hero, 0.05, 0.05]);
+    corners.forEach((c, i) => assert.ok(c.slice(0, 3).every((v) => v > 150), `print: ${glassCards[i].id} corner ${c}`));
+  } finally {
+    await page.emulateMedia({ media: 'screen' });
+  }
+  await glassLook(page, 'night');
+  const back = await page.evaluate(cornerOf, [hero, 0.05, 0.05]);
+  back.forEach((c, i) => assert.ok(c.slice(0, 3).every((v) => v < 110), `screen again: ${glassCards[i].id} corner ${c}`));
+});
+
+// ---------- glass-material "The look changes while the loop is held" ----------
+
+test('The look changes while the loop is held (?t=2.4): every sized pane is drawn again from the night set', async () => {
+  const { page } = await pageFor('home', '/?t=2.4');
+  await size(page, 1440);
+  await turn(page, 'day');
+  await glassLook(page, 'day');
+  const panes = await page.evaluate(paneList);
+  const before = await page.evaluate(() => window.__glass.draws);
+  await turn(page, 'night');
+  await glassLook(page, 'night');
+  const afterDraws = await page.evaluate(() => window.__glass.draws);
+  for (const p of panes.filter((x) => x.shown)) assert.ok(afterDraws[p.i] > before[p.i], `pane ${p.i} (${p.where}) drawn again: ${before[p.i]} -> ${afterDraws[p.i]}`);
+  const corners = await page.evaluate(cornerOf, [panes.filter((p) => p.hero).map((p) => p.i), 0.05, 0.05]);
+  corners.forEach((c, i) => assert.ok(c.slice(0, 3).every((v) => v < 110), `${glassCards[i].id}: corner ${c}`));
+  await turn(page, 'day');
+});
+
+test('The look changes while the loop is held (reduced motion): one frame replaces the other, and holds', async () => {
+  const { page } = await pageFor('home-still', '/', { reducedMotion: 'reduce' });
+  const panes = await page.evaluate(paneList);
+  const before = await page.evaluate(() => window.__glass.draws);
+  await turn(page, 'night');
+  await glassLook(page, 'night');
+  const afterDraws = await page.evaluate(() => window.__glass.draws);
+  for (const p of panes.filter((x) => x.shown)) assert.ok(afterDraws[p.i] > before[p.i], `pane ${p.i} (${p.where}) drawn again`);
+  const corners = await page.evaluate(cornerOf, [panes.filter((p) => p.hero).map((p) => p.i), 0.05, 0.05]);
+  corners.forEach((c, i) => assert.ok(c.slice(0, 3).every((v) => v < 110), `${glassCards[i].id}: corner ${c}`));
+  const a = await shots(page);
+  await frames(page, 30);
+  const b = await shots(page);
+  a.forEach((x, i) => assert.equal(x, b[i], `card ${i + 1} moved`));
+});
+
+// ---------- glass-material "Panes off screen" ----------
+
+test('Panes off screen: the hero scrolled away, the look set to night, every hero pane drawn while away and dark in the first shot back', async () => {
+  const { page } = await pageFor('home-live', '/?guard=off');
+  await arrived(page);
+  const hero = await heroIndexes(page);
+  // the cards' words and rim hidden, so the screenshot holds the light alone
+  await page.addStyleTag({ content: `${CARDS} > span { visibility: hidden !important; } ${CARDS}::after { display: none !important; }` });
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  await frames(page, 3);
+  assert.ok(await page.evaluate((s) => [...document.querySelectorAll(s)].every((c) => c.getBoundingClientRect().bottom < 0), CARDS), 'the hero is off screen');
+  const before = await page.evaluate(() => window.__glass.draws);
+  await turn(page, 'night');
+  await glassLook(page, 'night');
+  const afterDraws = await page.evaluate(() => window.__glass.draws);
+  for (const i of hero) assert.ok(afterDraws[i] > before[i], `hero pane ${i} drawn while off screen: ${before[i]} -> ${afterDraws[i]}`);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  const boxes = await page.$$eval(CARDS, (cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }));
+  const png = (await page.screenshot()).toString('base64');
+  const corners = await page.evaluate(async ([png, boxes]) => {
+    const img = new Image(); img.src = `data:image/png;base64,${png}`; await img.decode();
+    const c = new OffscreenCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    return boxes.map(([bx, by, bw, bh]) => [...x.getImageData(Math.round(bx + bw * 0.05), Math.round(by + bh * 0.05), 1, 1).data]);
+  }, [png, boxes]);
+  assert.equal(corners.length, 4);
+  corners.forEach((c, i) => assert.ok(c.slice(0, 3).every((v) => v < 110), `${glassCards[i].id}: corner ${c} in the first shot back`));
+});
+
+// ---------- glass-material "WebGL unavailable, by night" ----------
+
+/** In the page: per element of `sel`, its computed background colour and box. */
+const groundsOf = (page, sel) => page.$$eval(sel, (es) => es.map((e) => { const r = e.getBoundingClientRect(); return { bg: getComputedStyle(e).backgroundColor, id: e.dataset.project ?? e.getAttribute('href'), box: [r.x, r.y + scrollY, r.width, r.height] }; }));
+/** The spread of an element's pixels (its words hidden by the caller) and, with `ink`, the lowest contrast of that ink over `textBox`. */
+async function shotOf(page, locator, ink, textSel) {
+  const png = (await locator.screenshot()).toString('base64');
+  const tb = textSel ? await locator.evaluate((el, s) => { const a = el.getBoundingClientRect(), b = el.querySelector(s).getBoundingClientRect(); return [b.x - a.x, b.y - a.y, b.width, b.height]; }, textSel) : null;
+  return page.evaluate(async ([png, ink, tb]) => {
+    const img = new Image(); img.src = `data:image/png;base64,${png}`; await img.decode();
+    const c = new OffscreenCanvas(img.width, img.height), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+    const w = img.width, h = img.height;
+    const d = x.getImageData(Math.round(w * 0.06), Math.round(h * 0.06), Math.round(w * 0.88), Math.round(h * 0.88)).data;
+    let lo = 255, hi = 0;
+    for (let k = 0; k < d.length; k += 8) { const l = (d[k] + d[k + 1] + d[k + 2]) / 3; lo = Math.min(lo, l); hi = Math.max(hi, l); }
+    let min = null;
+    if (ink && tb) {
+      const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+      const L = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      const t = x.getImageData(Math.round(tb[0]), Math.round(tb[1]), Math.max(1, Math.round(tb[2])), Math.max(1, Math.round(tb[3]))).data;
+      min = 99;
+      for (let k = 0; k < t.length; k += 4) { const a = L([t[k], t[k + 1], t[k + 2]]), b = L(ink); min = Math.min(min, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)); }
+    }
+    return { spread: hi - lo, min };
+  }, [png, ink, tb]);
+}
+/** Every frosted window shows its content: visible, of a size, with words. */
+const windowsShown = (page) => page.$$eval('[data-glass="frosted"]', (ws) => ws.map((w) => ({ cls: w.className, ok: getComputedStyle(w).visibility === 'visible' && w.getBoundingClientRect().height > 40 && w.textContent.trim().length > 0 })));
+
+test('WebGL unavailable, by night: the homepage\'s cards on their night grounds, varied, their titles at 4.5:1, every window shown', async () => {
+  const { page, errors } = await pageFor('home-nogl', '/', { look: 'night', reducedMotion: 'reduce', init: [noGL], ready: false });
+  await frames(page, 2);
+  assert.equal(await page.$$eval(CARDS, (cs) => cs.filter((c) => c.classList.contains('lit')).length), 0, 'no card claims a light it cannot draw');
+  const grounds = await groundsOf(page, CARDS);
+  assert.equal(grounds.length, 4);
+  grounds.forEach((g, i) => {
+    assert.deepEqual(rgb(g.bg), glassCards[i].night.base, `${glassCards[i].id}: its night ground (${g.bg})`);
+    assert.ok(rgb(g.bg).every((v) => v < 70), `${glassCards[i].id}: dark`);
+  });
+  const inks = await page.$$eval(`${CARDS} .title`, (ts) => ts.map((t) => getComputedStyle(t).color));
+  const tag = await page.addStyleTag({ content: `${CARDS} > span { color: transparent !important; } ${CARDS}::after { display: none !important; }` });
+  for (let i = 0; i < 4; i++) {
+    const { spread, min } = await shotOf(page, page.locator(CARDS).nth(i), rgb(inks[i]), '.title');
+    assert.ok(spread > 10, `${glassCards[i].id}: its ground varies by ${spread} levels`);
+    assert.ok(min >= 4.5, `${glassCards[i].id}: its title at ${min.toFixed(2)}:1`);
+  }
+  await tag.evaluate((t) => t.remove());
+  for (const w of await windowsShown(page)) assert.ok(w.ok, `${w.cls}: shows its content`);
+  assert.deepEqual(errors, []);
+});
+
+test('WebGL unavailable, by night: /projects, every pane and every .pc on its night ground, each card varied, its title at 4.5:1', async () => {
+  const { page } = await pageFor('projects-nogl', '/projects', { look: 'night', reducedMotion: 'reduce', init: [noGL], ready: false });
+  await frames(page, 2);
+  const pcs = await groundsOf(page, PC);
+  assert.ok(pcs.length >= 9);
+  for (const pc of pcs) {
+    const n = rgb(pc.bg);
+    assert.ok(n.every((v) => v < 70), `${pc.id}: the .pc ground is dark (${pc.bg})`);
+    assert.deepEqual(n, projectLights[pc.id].card.night.base, `${pc.id}: its night ground`);
+  }
+  const panes = await page.$$eval(`${PC} ${PANES}`, (ps) => ps.map((p) => ({ bg: getComputedStyle(p).backgroundColor, id: p.closest('.pc').dataset.project })));
+  for (const p of panes) assert.deepEqual(rgb(p.bg), projectLights[p.id].card.night.base, `${p.id}: pane on its night ground`);
+  const inks = await page.$$eval(`${PC} .pc-title`, (ts) => ts.map((t) => getComputedStyle(t).color));
+  const tag = await page.addStyleTag({ content: `${PC} .pc-text { color: transparent !important; } ${PC} .pc-text * { color: transparent !important; } ${PC}::after { display: none !important; }` });
+  const cards = page.locator(PC);
+  for (let i = 0; i < pcs.length; i++) {
+    const { spread, min } = await shotOf(page, cards.nth(i), rgb(inks[i]), '.pc-title');
+    assert.ok(spread > 10, `${pcs[i].id}: its ground varies by ${spread} levels`);
+    assert.ok(min >= 4.5, `${pcs[i].id}: its title at ${min.toFixed(2)}:1`);
+  }
+  await tag.evaluate((t) => t.remove());
+  for (const w of await windowsShown(page)) assert.ok(w.ok, `${w.cls}: shows its content`);
+});
+
+// ---------- day-night "No JavaScript, dark device" (the cards and the hue ink) ----------
+
+/** In the page: the hero's first card's ground, the first hue ink, the first .pc's ground. */
+const firstOf = () => {
+  const card = document.querySelector('[data-glass-moment="hero"] [data-glass="ribbed"]');
+  const ink = document.querySelector('.hue-ink');
+  const pc = document.querySelector('.pc');
+  return {
+    card: card && getComputedStyle(card).backgroundColor,
+    ink: ink && { text: ink.textContent.trim(), color: getComputedStyle(ink).color },
+    pc: pc && { id: pc.dataset.project, bg: getComputedStyle(pc).backgroundColor },
+  };
+};
+for (const scheme of ['dark', 'light']) {
+  test(`No JavaScript, ${scheme} device: the cards' grounds and the hue ink take the ${scheme === 'dark' ? 'night' : 'day'} values`, async () => {
+    const look = scheme === 'dark' ? 'night' : 'day';
+    const seen = { card: 0, ink: 0, pc: 0 };
+    for (const path of ['/', '/projects', '/blog/bible-tui']) {
+      const { page } = await pageFor(`nojs-${scheme}-${path}`, path, { javaScriptEnabled: false, colorScheme: scheme });
+      const f = await page.evaluate(firstOf);
+      if (f.card) { seen.card++; assert.deepEqual(rgb(f.card), lightSet(glassCards[0], look).base, `${path}: the hero's first card`); }
+      if (f.ink) { seen.ink++; assert.deepEqual(rgb(f.ink.color), rgb(hueInk(glassCards[+f.ink.text - 1], look)), `${path}: the first hue ink "${f.ink.text}"`); }
+      if (f.pc) { seen.pc++; assert.deepEqual(rgb(f.pc.bg), lightSet(projectLights[f.pc.id].card, look).base, `${path}: the first .pc (${f.pc.id})`); }
+    }
+    assert.deepEqual(seen, { card: 1, ink: 2, pc: 1 }, 'the homepage\'s card and ink, /projects\' ink and card');
+  });
+}

@@ -18,6 +18,13 @@
 // The arrival (2026-11-11, arrival.js): each hero card has a `glow` (setGlow, 0..1). Below 1 its
 // light sits further behind the glass and fainter; 1 draws it as always. heroPanes and lightTime
 // let arrival.js read the hero's lights for the name's tint. __glass.glow: each hero card's glow.
+//
+// The look (openspec day-night, design decision 4): every pane carries a day set (data-base,
+// data-tune, data-wash, data-distance) and a night set (data-night); both are read at mount and the
+// panes draw from the set of the look in force (`data-look` on the root). On `lookchange` every sized
+// pane is drawn again from the new set, also while the loop is held (reduced motion, the guard, ?t=);
+// a pane off screen is drawn once. While the page prints, the panes draw by day. __glass.look: the
+// set in use.
 import { cardState, GLASS, PERIOD, REF, toRef } from './model.js';
 import { createRenderer } from './shader.js';
 import { slowFrom, busyFrom } from './guard.js';
@@ -39,18 +46,38 @@ const shared = document.createElement('canvas');
 let r = null;
 try { r = createRenderer(shared); } catch (e) { console.warn('glass: no WebGL renderer', e); }
 
+const printing = matchMedia('print');
+/** The look the panes draw: the root's, except by day while the page prints. */
+const lookNow = () => (printing.matches ? 'day' : document.documentElement.getAttribute('data-look') === 'night' ? 'night' : 'day');
+let look = lookNow();
+
+/** A pane's two sets, as its attributes carry them; a pane without data-night draws its day set by night too. */
+function setsOf(el) {
+  const day = {
+    base: JSON.parse(el.dataset.base),
+    tune: el.dataset.tune ? JSON.parse(el.dataset.tune) : undefined,
+    distance: +(el.dataset.distance ?? 1),
+    wash: el.dataset.wash ? JSON.parse(el.dataset.wash) : undefined,
+  };
+  let night = day;
+  if (el.dataset.night) {
+    const n = JSON.parse(el.dataset.night);
+    night = { base: n.base ?? day.base, tune: n.tune ?? day.tune, distance: n.distance ?? day.distance, wash: n.wash ?? day.wash };
+  }
+  return { day, night };
+}
+
 const panes = [...document.querySelectorAll('[data-glass="ribbed"]')].map((el) => {
   const canvas = el.querySelector('canvas');
   const ctx = r && canvas?.getContext('2d');
   if (!ctx) return null;
   el.classList.add('lit');
+  const sets = setsOf(el);
   return {
     el, canvas, ctx,
     light: +el.dataset.light,
-    base: JSON.parse(el.dataset.base),
-    tune: el.dataset.tune ? JSON.parse(el.dataset.tune) : undefined,
-    distance: +(el.dataset.distance ?? 1),
-    wash: el.dataset.wash ? JSON.parse(el.dataset.wash) : undefined,
+    sets,
+    ...sets[look],
     visible: true, size: null, draws: 0,
     // only the hero's cards answer the pointer; the terminal's reflections stay put
     leans: !!el.closest('[data-glass-moment="hero"]'),
@@ -177,6 +204,19 @@ panes.forEach((c) => ro.observe(c.el));
 // reduced motion switched on (or off) while the page is open
 still.addEventListener('change', () => drawAll());
 
+/** Draw every pane from the set of the look in force, at once, in view or not (and while the loop is held). */
+function follow() {
+  const next = lookNow();
+  if (next === look) return;
+  look = next;
+  for (const c of panes) Object.assign(c, c.sets[look]);
+  drawAll();
+}
+document.addEventListener('lookchange', follow);
+printing.addEventListener('change', follow);
+addEventListener('beforeprint', follow);
+addEventListener('afterprint', follow);
+
 window.__glass = {
   /** Draw every pane at that moment of the loop (tests, screenshots). */
   at(t) { drawAll(t); },
@@ -193,6 +233,8 @@ window.__glass = {
   get glow() { return heroPanes.map((c) => c.glow); },
   /** Add this much busy work (ms, finite, at most 50) to every frame's draw; returns what it took. */
   busy(ms) { busyMs = busyFrom(ms); return busyMs; },
+  /** The set the panes draw from: 'day' or 'night' (by day while printing). */
+  get look() { return look; },
 };
 document.fonts.ready.then(() => {
   panes.forEach(fit);
