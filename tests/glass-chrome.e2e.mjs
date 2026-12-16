@@ -1,6 +1,7 @@
 // The shared chrome in a real browser (openspec stone-glass-homepage, "Shared chrome on every page"
 // and "Phones reach every page from the bar"): the stone ground, the stone bar and footer on every
-// page, no drawing-sheet frame, no dark theme, and the phone menu. Needs a running site:
+// page, no drawing-sheet frame, a dark device's night look with no theme button in the bar (openspec
+// day-night, stone-homepage "Dark device"), and the phone menu. Needs a running site:
 //   BASE=http://127.0.0.1:4399 node --test --test-concurrency=1 tests/glass-chrome.e2e.mjs
 // Every wait is on state (load, fonts, the menu's open state, the URL), never a fixed sleep.
 import { test } from 'node:test';
@@ -132,19 +133,31 @@ test('the bar holds still between pages: each link at the same x and width on ev
   }
 });
 
+// Rewritten for openspec day-night (decision 16 December 2026: the site has a night look), as
+// stone-homepage "Dark device": a dark device with nothing stored under `look` gives the night look,
+// and so does one that still holds the old site's leftover `theme` = `light`; the bar holds no theme
+// button. The body's night ground waits for group 4's tokens (the todo below).
 for (const path of PAGES) {
-  test(`dark system theme on ${path}: the ground stays stone, no theme button`, async () => {
-    // a stored choice from the old theme button no longer counts either
-    const { context, page } = await open(path, { colorScheme: 'dark', storage: { theme: 'dark' } });
-    const ground = await bodyGround(page);
-    const buttons = await page.locator('.theme, .bar button[aria-pressed], .lamp').count();
-    const theme = await page.evaluate(() => document.documentElement.dataset.theme ?? null);
-    const metas = await page.$$eval('meta[name="theme-color"]', (ms) => ms.map((m) => m.content));
-    await context.close();
-    assert.equal(ground, STONE);
-    assert.equal(buttons, 0, 'no theme button');
-    assert.equal(theme, null, 'nothing sets a theme on the page');
-    assert.deepEqual(metas, ['#EEEAE3'], 'the browser bar is stone too');
+  test(`Dark device on ${path}: night with nothing stored and with the old theme=light, no theme button`, async (t) => {
+    for (const storage of [undefined, { theme: 'light' }]) {
+      const { context, page } = await open(path, { colorScheme: 'dark', storage });
+      const ground = await bodyGround(page);
+      const look = await page.evaluate(() => document.documentElement.dataset.look ?? null);
+      const stored = await page.evaluate(() => localStorage.getItem('look'));
+      const buttons = await page.locator('.theme, .bar button[aria-pressed], .lamp, .bar [role="switch"]').count();
+      const theme = await page.evaluate(() => document.documentElement.dataset.theme ?? null);
+      const metas = await page.$$eval('meta[name="theme-color"]', (ms) => ms.map((m) => m.content));
+      await context.close();
+      const how = storage ? 'theme=light left over' : 'nothing stored';
+      assert.equal(look, 'night', `${how}: data-look`);
+      assert.equal(stored, null, `${how}: following the device stores nothing`);
+      assert.equal(buttons, 0, `${how}: no theme button in the bar`);
+      assert.equal(theme, null, `${how}: the old data-theme is not set`);
+      assert.deepEqual(metas, ['#1D1B19', '#1D1B19'], `${how}: the browser bar takes the night ground`);
+      await t.test(`${how}: the body is #1D1B19`, { todo: 'the night tokens arrive in group 4' }, () => {
+        assert.equal(ground, 'rgb(29, 27, 25)');
+      });
+    }
   });
 }
 

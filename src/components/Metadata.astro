@@ -1,5 +1,6 @@
 ---
 import site from "../config/site";
+import { groundHex } from "../config/looks";
 
 export interface MetadataProps {
   title?: string;
@@ -21,7 +22,6 @@ export interface MetadataProps {
   twitterCreator?: string;
   twitterSite?: string;
   noindex?: boolean;
-  themeColor?: string;
 }
 
 const {
@@ -47,9 +47,11 @@ const {
   twitterSite = site.seo.twitterSite,
 
   noindex = false,
-  themeColor = "#c9942b",
 } = Astro.props as MetadataProps;
 
+// Two theme-color metas, one per device setting, each the ground of its look (openspec day-night);
+// the layout's inline boot script then sets both to the ground of the look in force, and look.js
+// does again on every change of look.
 const canonicalUrl = canonical || site.seo.baseUrl + Astro.url.pathname;
 const fullOgImage = ogImage?.startsWith("http")
   ? ogImage
@@ -85,6 +87,7 @@ const fullTwitterImage = twitterImage?.startsWith("http")
 {twitterCreator && <meta name="twitter:creator" content={twitterCreator} />}
 {twitterSite && <meta name="twitter:site" content={twitterSite} />}
 
-<meta name="theme-color" content={themeColor} />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content={groundHex("day")} />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content={groundHex("night")} />
 <meta name="color-scheme" content="light dark" />
 <link rel="sitemap" href="/sitemap-index.xml" />

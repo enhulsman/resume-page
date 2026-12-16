@@ -1,7 +1,9 @@
 // The chrome on every page: the phone menu of the stone bar, and the two Overzicht drawings left
 // (pytaiga-mcp's and the henk-exactly-once post's, each in its frosted pane) plotting in when they
 // arrive. The drawing sheet's pointer (crosshair, pencil, dimension line) is gone with the sheet
-// (openspec stone-inner-pages: the drawing-sheet look leaves the inner pages). No theme: one light stone.
+// (openspec stone-inner-pages: the drawing-sheet look leaves the inner pages). The look, day or night
+// (openspec day-night), is look.js's: imported here so it runs on every page.
+import '../day-night/look.js';
 
 // (the 'js' class is set in the layout's head, before first paint)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
