@@ -35,6 +35,15 @@ async function atFooter(page) {
   await toBottom(page);
   await frames(page, 2);
 }
+/** Click the ready switch at the footer and wait for the knob and page to settle. */
+export async function clickSwitch(page, look) {
+  await page.locator('.dn-knob').click();
+  await page.waitForFunction((wanted) => {
+    const { mode, theme } = window.__toggle.state();
+    return mode === 'rest' && theme === wanted && document.documentElement.dataset.look === wanted
+      && window.__look.slide === null;
+  }, look, { timeout: 20000 });
+}
 const look = (page) => page.evaluate(() => document.documentElement.getAttribute('data-look'));
 const facts = (page) => page.evaluate(() => ({
   look: document.documentElement.getAttribute('data-look'),

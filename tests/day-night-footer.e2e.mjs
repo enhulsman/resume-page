@@ -26,6 +26,7 @@ import { useBrowser, SWIFTSHADER } from './lib/browser.mjs';
 import { BASE, STUB, READY_MS, newContext as footerContext, load, frames, toBottom, ready, atFooter,
   look, facts, box, knobCentre, rest, stepToggle, stepToRest, stepBy, sharedHome } from './lib/day-night-footer.mjs';
 import { withLook, turn } from './lib/look.mjs';
+import { countContexts } from './lib/webgl-contexts.mjs';
 import { footer } from '../src/config/home.ts';
 
 const FIX = new URL('./fixtures/toggle/', import.meta.url);
@@ -1298,24 +1299,6 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     assert.deepEqual(errors, []);
   });
 }
-
-/** Counts the page's live WebGL contexts (created, not lost) from before load. */
-const countContexts = () => {
-  let live = 0;
-  const seen = new WeakSet();
-  window.__glLive = () => live;
-  for (const C of [HTMLCanvasElement, typeof OffscreenCanvas === 'undefined' ? null : OffscreenCanvas].filter(Boolean)) {
-    const get = C.prototype.getContext;
-    C.prototype.getContext = function (type, ...rest) {
-      const ctx = get.call(this, type, ...rest);
-      if (ctx && /webgl/i.test(type) && !seen.has(ctx)) {
-        seen.add(ctx); live++;
-        this.addEventListener('webglcontextlost', () => { live--; });
-      }
-      return ctx;
-    };
-  }
-};
 
 test('The context comes and goes: the homepage at 390x844 holds 1, then 2 at the footer, then 1 back at the top; the panes stay lit', async () => {
   const context = await newContext({ viewport: { width: 390, height: 844 } });

@@ -9,15 +9,14 @@
 //
 // The body's ground and the root's `color-scheme` are asserted in both looks (the night tokens came
 // with group 4; 4.1 removed the `todo`s they waited under).
-// The switch arrives with group 6 (6.3): until then a page without one gets an invisible stand-in
-// button after DOMContentLoaded, so the `aria-checked` that look.js writes can be read; a page that
-// has the real switch is left alone. Two tabs and the removed choice set the look through
-// `window.__look` (and the store) until the switch can be flipped (9.1).
+// The Two tabs test flips the real footer switch on the homepage and waits for it to come to rest.
+// The removed-choice test starts with night in storage and removes the choice directly.
 // Every wait is on state (load, the root's attribute, frame counts), never a fixed sleep.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { useBrowser, SWIFTSHADER } from './lib/browser.mjs';
+import { atFooter, clickSwitch } from './lib/day-night-footer.mjs';
 import { withLook, turn } from './lib/look.mjs';
 import { boot } from '../src/scripts/day-night/boot.js';
 import { innerGlass } from '../src/config/glass.ts';
@@ -316,11 +315,11 @@ test('Two tabs: a choice stored in one page turns the other, without a reload', 
   const { page: blog } = await load(context, '/blog');
   await blog.evaluate(() => { window.__changes = []; window.__loaded = performance.timeOrigin; document.addEventListener('lookchange', (e) => window.__changes.push(e.detail)); });
   assert.equal((await state(blog)).look, 'day');
-  // a flip, until the switch exists (9.1 flips the real one): the choice stored, the look applied
-  await home.evaluate(() => { window.__look.set('night'); localStorage.setItem('look', 'night'); });
+  await home.bringToFront();
+  await atFooter(home);
+  await clickSwitch(home, 'night');
   await lookIs(blog, 'night');
-  const s = await state(blog);
-  assert.deepEqual([s.look, s.checked], ['night', 'true']);
+  assert.equal(await blog.locator('.dn-knob').getAttribute('aria-checked'), 'true');
   assert.deepEqual(await blog.evaluate(() => window.__changes.map((d) => d.source)), ['storage']);
   assert.equal(await blog.evaluate(() => typeof window.__loaded), 'number', 'the same document: no reload');
 });

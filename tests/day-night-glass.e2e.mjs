@@ -2,19 +2,23 @@
 // the page", "Lamps by night", "The hue ink in the page", "Night at load", "The look changes while
 // the loop is held", "Panes off screen", "Printing", "WebGL unavailable, by night"; day-night "No
 // JavaScript, dark device" (the cards and the hue ink; the body and the glows are in
-// tests/day-night-tokens.e2e.mjs). "Never more than two" joins this file in task 9.2.
+// tests/day-night-tokens.e2e.mjs). "Never more than two" checks the context count on a round trip
+// down both pages at both viewport sizes.
 // Needs a running site:
 //   BASE=http://127.0.0.1:4321 node --test tests/day-night-glass.e2e.mjs
 //
 // One context per route and situation, reused across widths and looks: loaded by day, measured,
-// switched to night in the same page (tests/lib/look.mjs `turn`); a test that needs night from the
-// first paint stores it first (`withLook`). Light-sensitive reads hold the light with `?t=` or
-// `__glass.at(t)`. Every wait is on state (__glassReady, __glass.look, frames), never a fixed sleep.
+// usually switched to night in the same page (tests/lib/look.mjs `turn`). "Panes off screen" clicks
+// the real footer switch and waits for it to come to rest. A test that needs night from the first
+// paint stores it first (`withLook`). Light-sensitive reads can hold the light with `?t=` or
+// `__glass.at(t)`. Every wait is on state (__glassReady, __glass.look, toggle readiness, frames).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { useBrowser, SWIFTSHADER } from './lib/browser.mjs';
+import { atFooter, clickSwitch, load as loadFooterPage, READY_MS } from './lib/day-night-footer.mjs';
 import { CARDS, noGL, frames, shots, arrived } from './lib/glass-page.mjs';
 import { withLook, turn } from './lib/look.mjs';
+import { countContexts } from './lib/webgl-contexts.mjs';
 import { parseColor, contrast } from './lib/contrast.mjs';
 import { glassCards, projectLights, hueInk, lightSet } from '../src/config/glass.ts';
 
@@ -97,6 +101,63 @@ const cornerOf = ([is, fx, fy]) => {
   });
 };
 const heroIndexes = async (page) => (await page.evaluate(paneList)).filter((p) => p.hero).map((p) => p.i);
+
+// ---------- glass-material "Never more than two" ----------
+
+/** Before page scripts: record the WebGL source of the frame copied into each pane. */
+function trackPaneSources(selector) {
+  const sources = window.__paneSources = new Map();
+  const draw = CanvasRenderingContext2D.prototype.drawImage;
+  CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
+    draw.call(this, source, ...args);
+    if (this.canvas.closest(selector)) sources.set(this.canvas, window.__glContexts.get(source));
+  };
+}
+
+for (const path of ['/', '/projects']) {
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    test(`Never more than two: ${path} at ${width}x${height}, down and back in half-viewport steps`, async () => {
+      const context = await pw.newContext({ viewport: { width, height } });
+      await context.addInitScript(countContexts);
+      await context.addInitScript(trackPaneSources, PANES);
+      const { page, errors } = await loadFooterPage(context, path, { query: '' });
+      await page.waitForFunction(() => window.__glassReady === true);
+      const { step, bottom } = await page.evaluate(() => ({
+        step: innerHeight / 2,
+        bottom: document.scrollingElement.scrollHeight - innerHeight,
+      }));
+      assert.ok(bottom > 0, 'the page scrolls');
+
+      async function sample(top, direction) {
+        await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), top);
+        await frames(page, 2); // let the scroll check mount or release the footer renderer
+        await page.waitForFunction((atBottom) => window.__toggle?.ready === true || (!atBottom && !window.__toggle),
+          top === bottom, { timeout: READY_MS });
+        const { y, live, paneContexts, livePaneContexts } = await page.evaluate(() => {
+          const sources = [...new Set(window.__paneSources.values())];
+          return {
+            y: scrollY,
+            live: window.__glLive(),
+            paneContexts: sources.length,
+            livePaneContexts: sources.filter((ctx) => ctx && !ctx.isContextLost()).length,
+          };
+        });
+        const where = `${direction} at scrollY ${top}`;
+        assert.equal(y, top, `${where}: reached the scroll step`);
+        assert.ok(live <= 2, `${where}: ${live} live WebGL contexts`);
+        assert.equal(paneContexts, 1, `${where}: one context supplies the pane frames`);
+        assert.equal(livePaneContexts, 1, `${where}: the panes' context is still live`);
+        return live;
+      }
+
+      for (let top = 0; top < bottom; top += step) await sample(top, 'down');
+      await sample(bottom, 'down');
+      for (let top = bottom - step; top > 0; top -= step) await sample(top, 'up');
+      assert.equal(await sample(0, 'up'), 1, 'one live context back at the top');
+      assert.deepEqual(errors, []);
+    });
+  }
+}
 
 // ---------- glass-material "Both sets in the page" ----------
 
@@ -386,17 +447,16 @@ test('Resizing one held pane redraws only that pane from the new look', async ()
 
 // ---------- glass-material "Panes off screen" ----------
 
-test('Panes off screen: the hero scrolled away, the look set to night, every hero pane drawn while away and dark in the first shot back', async () => {
-  const { page } = await pageFor('home-live', '/?guard=off');
+test('Panes off screen: the hero scrolled away, the switch flipped to night, every hero pane drawn while away and dark in the first shot back', async () => {
+  const { page } = await pageFor('home-live', '/?guard=off', { colorScheme: 'light' });
   await arrived(page);
   const hero = await heroIndexes(page);
   // the cards' words and rim hidden, so the screenshot holds the light alone
   await page.addStyleTag({ content: `${CARDS} > span { visibility: hidden !important; } ${CARDS}::after { display: none !important; }` });
-  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-  await frames(page, 3);
+  await atFooter(page);
   assert.ok(await page.evaluate((s) => [...document.querySelectorAll(s)].every((c) => c.getBoundingClientRect().bottom < 0), CARDS), 'the hero is off screen');
   const before = await page.evaluate(() => window.__glass.draws);
-  await turn(page, 'night');
+  await clickSwitch(page, 'night');
   await glassLook(page, 'night');
   const afterDraws = await page.evaluate(() => window.__glass.draws);
   for (const i of hero) assert.ok(afterDraws[i] > before[i], `hero pane ${i} drawn while off screen: ${before[i]} -> ${afterDraws[i]}`);

@@ -239,11 +239,11 @@ the related cases in `tests/day-night-footer.e2e.mjs`, `tests/day-night-glass.e2
 
 Owns: `tests/day-night-glass.e2e.mjs`, `tests/day-night-look.e2e.mjs` (the two switches named in 9.1).
 
-- [ ] 9.1 Run the full unit and browser suites; every existing contrast scenario passes in both looks. Switch day-night "Two tabs" and glass-material "Panes off screen" from `window.__look` to a real flip of the switch
-- [ ] 9.2 glass-material "Never more than two" in full (homepage and /projects, both widths, scrolling down and back) in `tests/day-night-glass.e2e.mjs`
-- [ ] 9.3 On `/blog/henk-watchdog` and `/projects` at 390x844 with 4x CPU throttling, measure how long after the knob leaves its end both pictures exist and the frame rate during the blend. Report both measurements only.
-- [ ] 9.4 `node scripts/generate-pdf.js` against the build: the same pages on a white ground as `main`'s PDF
-- [ ] 9.5 Run all test commands and the day baseline
+- [x] 9.1 Run the full unit and browser suites; every existing contrast scenario passes in both looks. Switch day-night "Two tabs" and glass-material "Panes off screen" from `window.__look` to a real flip of the switch Done 17 December 2026: the full run is 8.5's; both tests now flip the real switch and pass (`tests/day-night-look.e2e.mjs` 59 of 59, `tests/day-night-glass.e2e.mjs` 21 of 21).
+- [x] 9.2 glass-material "Never more than two" in full (homepage and /projects, both widths, scrolling down and back) in `tests/day-night-glass.e2e.mjs` Done 17 December 2026: `/` and `/projects` at both widths, down and back in half-viewport steps; passes.
+- [x] 9.3 On `/blog/henk-watchdog` and `/projects` at 390x844 with 4x CPU throttling, measure how long after the knob leaves its end both pictures exist and the frame rate during the blend. Report both measurements only. Measured 17 December 2026 on `454d0ab` in the test browser, which draws in software without a graphics card, so the figures are far below a real device and say nothing certain about one: on the post the blend ran at 9 to 14 frames a second (worst gap 0.2 s), the same at 4x; on /projects, whose panes are redrawn live under the blend, 1 to 2 frames a second during a drag (worst gap 9.5 s at 4x) and a click showed no blended frame at all. The probe could not time how long both pictures take to exist (no frame callback runs while the browser captures). For group 10: Ezra tries the toggle on /projects on his phone.
+- [x] 9.4 `node scripts/generate-pdf.js` against the build: the same pages on a white ground as `main`'s PDF Done 17 December 2026 on `1b8da46` (the script pointed at the preview on 4321): 4 pages, as `main`'s build prints; the page ground is white (`1 1 1 rg`); printed from a dark device with `look` = `night` stored the file is byte for byte the same, dates aside; against `main`'s the only difference is two repeated ink-colour operators gone from page 1.
+- [x] 9.5 Run all test commands and the day baseline Done 17 December 2026: unit 640 of 640; the full browser run and the day baseline are 8.5's, with the changed files run again after (glass 21 of 21, look 59 of 59, the footer's three context tests).
 
 ## 10. Ezra's eye (main checkout, port 4321)
 
