@@ -793,12 +793,15 @@ test('the kinds: four ribbed cards in the hero, one frosted window for ANNA and 
   assert.deepEqual(errors, []);
 });
 
-test('no glass anywhere else on the whole page: every canvas, glass object and blur, bar and footer included, lies inside a moment in main', async () => {
+// The day/night toggle in the footer is the one object outside glass that draws for itself (openspec
+// day-night, glass-material: its well, its knob's glass and its canvases are the study's, unchanged):
+// what lies inside `[data-day-night]` is left out here and held by tests/day-night-footer.e2e.mjs.
+test('no glass anywhere else on the whole page: every canvas, glass object and blur, bar and footer included, lies inside a moment in main, the day/night toggle aside', async () => {
   const { context, page, errors } = await open('?t=2.4');
   const r = await page.evaluate(() => ({
     loose: [...document.body.querySelectorAll('*')]
       .filter((el) => el.tagName === 'CANVAS' || el.hasAttribute('data-glass') || getComputedStyle(el).backdropFilter !== 'none')
-      .filter((el) => !el.closest('main [data-glass-moment]'))
+      .filter((el) => !el.closest('main [data-glass-moment]') && !el.closest('footer [data-day-night]'))
       .map((el) => el.tagName + (el.className && typeof el.className === 'string' ? `.${el.className.split(' ').join('.')}` : '')),
     outside: [...document.querySelectorAll('[data-glass-moment]')].filter((m) => !m.closest('main')).length,
   }));

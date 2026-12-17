@@ -13,6 +13,7 @@ import Foot from "../components/overzicht/Foot.astro";
 import { boot } from "../scripts/day-night/boot.js";
 import "../styles/stone.css";
 import "../styles/overzicht.css";
+import "../styles/day-night.css";
 
 export type Props = MetadataProps & { current?: "projects" | "blog" | "resume" | "contact" };
 const { current, ...meta } = Astro.props;

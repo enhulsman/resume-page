@@ -1,7 +1,9 @@
 // The toggle (openspec day-night, "The toggle is the study's toggle, unchanged"): the twelve modules
 // vendored from studies/02-toggle at 4f49c0a, the study's fourteen test files carried over, the
 // expect shim they run on, the edges of the study's canvases, and the source half of "The harness
-// stayed behind". Group 6 adds the page light, the constants and the one writer here.
+// stayed behind"; group 6 (task 6.2): "The page light is the study's near glow", "The same constants",
+// "One writer", the credit in the module's first three lines, and the stylesheet's half of "No ground
+// of its own" (the still's custom properties are the ones render() writes at rest).
 //
 //   node --test tests/day-night-toggle.test.mjs
 import { test, describe } from 'node:test';
@@ -257,7 +259,7 @@ function ringAlpha({ width, height, data }) {
 describe('Nothing at the canvases\' edges', () => {
   const canvases = Object.entries(manifest.fixtures.files).filter(([, f]) => f.layer === 'rim' || f.layer === 'rimfar');
   const ring = Object.fromEntries(canvases.map(([name]) => [name, ringAlpha(readPng(join(FIXTURES, name)))]));
-  const over = (layer) => canvases.filter(([, f]) => f.layer === layer).map(([n]) => n).filter((n) => ring[n] > 1).map((n) => `${n}: ${ring[n]}`);
+  const over = (layer, bound) => canvases.filter(([, f]) => f.layer === layer).map(([n]) => n).filter((n) => ring[n] > bound).map((n) => `${n}: ${ring[n]}`);
 
   test('the fixtures are as recorded: ten rim and ten far-rim canvases, their rings as the manifest wrote them', () => {
     assert.equal(canvases.filter(([, f]) => f.layer === 'rim').length, 10);
@@ -266,13 +268,13 @@ describe('Nothing at the canvases\' edges', () => {
   });
 
   test('every near-rim canvas has an alpha of at most 1 level on its outer ring', () => {
-    assert.deepEqual(over('rim'), []);
+    assert.deepEqual(over('rim', 1), []);
   });
 
-  test('every far-rim canvas has an alpha of at most 1 level on its outer ring', {
-    todo: 'pending Ezra\'s decision (design decision 7): the study\'s far-rim canvases reach 3 levels on their outer ring (manifest.edges); the spec\'s bound of 1 stays until he decides',
-  }, () => {
-    assert.deepEqual(over('rimfar'), []);
+  // Ezra's decision of 17 December 2026 (design decision 7): the far glow's bound is 3 levels, the
+  // toggle unchanged (the study's far-rim canvases reach 3 on their outer ring, manifest.edges)
+  test('every far-rim canvas has an alpha of at most 3 levels on its outer ring', () => {
+    assert.deepEqual(over('rimfar', 3), []);
   });
 });
 
@@ -309,5 +311,243 @@ describe('The harness stayed behind (source)', () => {
     assert.deepEqual(files.filter((f) => !listed.has(f)), []);
     assert.deepEqual(files.filter((f) => VIDEO.has(extname(f).toLowerCase())), []);
     for (const t of ['drag.json', 'drag_light.json']) assert.equal(sha256(readFileSync(join(FIXTURES, t))), manifest.tables[t], t);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Group 6 (task 6.2): the rewritten half, toggle.js and day-night.css
+
+const TOGGLE_JS = join(TOGGLE, 'toggle.js');
+const toggleSource = () => readFileSync(TOGGLE_JS, 'utf8');
+const constants = JSON.parse(readFileSync(join(FIXTURES, 'main-constants.json'), 'utf8'));
+
+/** Where the expression that starts at `i` ends: the first `,` `;` or line end (or the bracket closing it) at depth 0 (record.mjs). */
+function exprEnd(src, i) {
+  let depth = 0;
+  for (; i < src.length; i++) {
+    const c = src[i], n = src[i + 1];
+    if (c === '/' && n === '/') { i = src.indexOf('\n', i); if (i < 0) return src.length; continue; }
+    if (c === '/' && n === '*') { i = src.indexOf('*/', i + 2) + 1; continue; }
+    if (c === "'" || c === '"' || c === '`') { for (i++; src[i] !== c; i++) if (src[i] === '\\') i++; continue; }
+    if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c)) { if (depth === 0) return i; depth--; }
+    else if ((c === ',' || c === ';' || c === '\n') && depth === 0) return i;
+  }
+  return i;
+}
+/** The source text of the declaration of `name` (`name = ...`), as record.mjs read it from the study's main.js. */
+function declaration(src, name) {
+  const m = new RegExp(String.raw`(?:\bconst\s+|,\s*)(${name}\s*=(?!=)\s*)`).exec(src);
+  if (!m) return null;
+  const start = m.index + m[0].length - m[1].length;
+  return src.slice(start, exprEnd(src, m.index + m[0].length)).trim();
+}
+/** INK's entries without comments, entry by entry. */
+function inkEntries(decl) {
+  const body = decl.slice(decl.indexOf('{') + 1, decl.lastIndexOf('}')).replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = {};
+  for (let i = 0; i < body.length;) {
+    const end = exprEnd(body, i);
+    const entry = body.slice(i, end).trim();
+    if (entry) out[entry.slice(0, entry.indexOf(':')).trim()] = entry.slice(entry.indexOf(':') + 1).trim();
+    i = end + 1;
+  }
+  return out;
+}
+const squash = (s) => s.replace(/\/\/[^\n]*/g, '').replace(/\s+/g, '');
+
+describe('The same constants', () => {
+  const NAMES = ['WELL', 'KNOB', 'PITCH', 'TRACK_W', 'TRACK_H', 'TRACK_R', 'INSET', 'TOP', 'X', 'GEO', 'R', 'RM', 'KNOB_DRAW', 'GLYPH_SHIFT'];
+
+  test('the fixture is the study\'s main.js at 4f49c0a', () => {
+    assert.match(constants.commit, /^4f49c0a/);
+    assert.equal(constants.source, 'src/main.js');
+    for (const n of [...NAMES, 'INK']) assert.ok(constants.declarations[n], n);
+  });
+
+  for (const name of NAMES) {
+    test(`${name} in toggle.js is the study's text, white space aside`, () => {
+      const text = declaration(toggleSource(), name);
+      assert.ok(text, `no declaration of ${name} in toggle.js`);
+      assert.equal(squash(text), squash(constants.declarations[name]));
+    });
+  }
+
+  test('INK in toggle.js holds every entry of the study\'s but `page`, each the study\'s text', () => {
+    const text = declaration(toggleSource(), 'INK');
+    assert.ok(text, 'no declaration of INK in toggle.js');
+    const site = inkEntries(text);
+    const { page, ...study } = constants.ink;
+    assert.ok(page, 'the study has a page entry');
+    assert.equal(site.page, undefined, 'the grey page stays behind');
+    assert.deepEqual(Object.keys(site), Object.keys(study));
+    for (const k of Object.keys(study)) assert.equal(squash(site[k]), squash(study[k]), k);
+  });
+
+  test('TRACK_SHIFT and PAGE_STEP stay behind with the video\'s frame and the study\'s page', () => {
+    const src = toggleSource();
+    assert.equal(declaration(src, 'TRACK_SHIFT'), null);
+    assert.equal(declaration(src, 'PAGE_STEP'), null);
+  });
+});
+
+describe('The page light is the study\'s near glow', () => {
+  const load = () => import('../src/scripts/day-night/toggle/toggle.js');
+  const study = () => import('../src/scripts/day-night/toggle/page.js');
+
+  test('pageGlow equals pageColorWith with the base colour, the gradient and the second glow set to zero, within 1e-6', async () => {
+    const { pageGlow, STAGE } = await load();
+    const { PAGE, pageColorWith } = await study();
+    let n = 0, worst = 0;
+    for (const look of ['day', 'night']) {
+      const q = { ...PAGE[look], c0: [0, 0, 0], gx: [0, 0, 0], gy: [0, 0, 0], glows: [PAGE[look].glows[0], { ...PAGE[look].glows[1], col: [0, 0, 0] }] };
+      for (const knobX of [9, 80, 151]) { // the knob at night's rest, mid-track and day's rest (track px)
+        const kx = 2 * (STAGE.track.x + knobX + 135 / 2), ky = 2 * (STAGE.track.y + 8.5 + 135 / 2);
+        for (const ang of [PAGE.restAngle[look], 0, 85.4, 140, 266.1, 300, 445.4]) {
+          for (let X = 0; X <= STAGE.w; X += 7.5) {
+            for (let Y = 0; Y <= STAGE.h; Y += 7.5) {
+              const a = pageGlow(look, 2 * X, 2 * Y, kx, ky, ang), b = pageColorWith(q, look, 2 * X, 2 * Y, kx, ky, ang);
+              for (let c = 0; c < 3; c++) { const d = Math.abs(a[c] - b[c]); if (d > worst) worst = d; }
+              n++;
+            }
+          }
+        }
+      }
+    }
+    assert.ok(n > 30000, `${n} points`);
+    assert.ok(worst <= 1e-6, `largest difference ${worst}`);
+  });
+
+  test('the fade is 1 within 60 px of the track, 0 at the stage\'s edge, and never rises going outward', async () => {
+    const { pageFade, STAGE } = await load();
+    const T = { x: STAGE.track.x, y: STAGE.track.y, w: 295, h: 152, r: 54 };
+    // inside the track and on the 60 px ring round it
+    for (let X = T.x; X <= T.x + T.w; X += 5) for (let Y = T.y; Y <= T.y + T.h; Y += 5) assert.equal(pageFade(X, Y), 1, `inside (${X}, ${Y})`);
+    for (let a = 0; a < 360; a += 3) {
+      const r = (a * Math.PI) / 180, cx = T.x + T.w / 2, cy = T.y + T.h / 2;
+      // walk outward from the centre; first point 60 px past the outline (by the rounded rect's own distance)
+      let prev = 1, sixty = null;
+      for (let s = 0; s < 400; s += 0.5) {
+        const X = cx + Math.cos(r) * s, Y = cy + Math.sin(r) * s;
+        if (X < 0 || Y < 0 || X > STAGE.w || Y > STAGE.h) break;
+        const f = pageFade(X, Y);
+        assert.ok(f <= prev + 1e-12, `rises at angle ${a}, ${s} px out`);
+        prev = f;
+        if (sixty === null && f < 1) sixty = s;
+      }
+      assert.ok(sixty !== null, `angle ${a}: fades before the stage's edge`);
+    }
+    const { trackDist } = await import('../src/scripts/day-night/toggle/rimfield.js');
+    for (let X = 0; X <= STAGE.w; X += 1) for (let Y = 0; Y <= STAGE.h; Y += 1) {
+      if (trackDist(X, Y, T) <= 60) assert.equal(pageFade(X, Y), 1, `(${X}, ${Y}) is within 60 px of the track`);
+    }
+    // the stage's edge, and the ring 1 px inside it
+    for (const inset of [0, 1]) {
+      for (let X = inset; X <= STAGE.w - inset; X += 0.5) for (const Y of [inset, STAGE.h - inset]) assert.equal(pageFade(X, Y), 0, `(${X}, ${Y})`);
+      for (let Y = inset; Y <= STAGE.h - inset; Y += 0.5) for (const X of [inset, STAGE.w - inset]) assert.equal(pageFade(X, Y), 0, `(${X}, ${Y})`);
+    }
+  });
+
+  test('the light over the ground gives the ground plus the faded glow, with the least alpha; none where the glow is nothing', async () => {
+    const { pageLight, pageGlow, pageFade, STAGE } = await load();
+    const { GROUND } = await import('../src/config/looks.ts');
+    const { PAGE } = await study();
+    for (const look of ['day', 'night']) {
+      const kx = 2 * (STAGE.track.x + (look === 'day' ? 151 : 9) + 67.5), ky = 2 * (STAGE.track.y + 8.5 + 67.5);
+      const s = { src: look, dst: look, k: 0, desat: 0, kx, ky, ang: PAGE.restAngle[look] };
+      let lit = 0;
+      for (let X = 0.25; X < STAGE.w; X += 3) {
+        for (let Y = 0.25; Y < STAGE.h; Y += 3) {
+          const L = pageLight(s, X, Y);
+          assert.deepEqual(L.ground, GROUND[look]);
+          const want = GROUND[look].map((v, i) => Math.min(255, Math.max(0, v + pageFade(X, Y) * pageGlow(look, 2 * X, 2 * Y, kx, ky, s.ang)[i])));
+          for (let c = 0; c < 3; c++) {
+            assert.ok(Math.abs(L.target[c] - want[c]) < 1e-9);
+            // composited over the ground it gives the target
+            assert.ok(Math.abs(L.c[c] * L.a + L.ground[c] * (1 - L.a) - L.target[c]) < 1e-6, `${look} (${X}, ${Y}) channel ${c}`);
+            assert.ok(L.c[c] >= -1e-9 && L.c[c] <= 255 + 1e-9);
+          }
+          // the least alpha: one channel needs all of it (it sits at 0 or 255), unless there is none
+          if (L.a > 1e-9 && L.a < 1) assert.ok(L.c.some((v) => Math.abs(v) < 1e-6 || Math.abs(v - 255) < 1e-6), `${look} (${X}, ${Y}): ${L.c}`);
+          if (pageFade(X, Y) === 0) assert.equal(L.a, 0, `${look} (${X}, ${Y}): no light where the fade is 0`);
+          if (L.a > 0.02) lit++;
+        }
+      }
+      assert.ok(lit > 50, `${look}: the glow is there round the knob (${lit} samples)`);
+    }
+  });
+
+  test('mid-switch the ground and the light mix with the study\'s pageMix by the toggle\'s own k', async () => {
+    const { pageLight, STAGE } = await load();
+    const { GROUND } = await import('../src/config/looks.ts');
+    const { pageMix } = await study();
+    const s = { src: 'day', dst: 'night', k: 0.4, desat: Math.sin(Math.PI * 0.4) * 0.75, kx: 2 * (STAGE.track.x + 80 + 67.5), ky: 2 * (STAGE.track.y + 76), ang: 150 };
+    const L = pageLight(s, 4, 4); // at the stage's corner: no glow
+    const G = pageMix(GROUND.day, GROUND.night, s.k, s.desat);
+    for (let c = 0; c < 3; c++) assert.ok(Math.abs(L.ground[c] - G[c]) < 1e-9);
+    assert.equal(L.a, 0);
+  });
+});
+
+describe('One writer', () => {
+  test('only look.js sets aria-checked; toggle.js holds no setAttribute(\'aria-checked\' and no ariaChecked =', () => {
+    const files = walk(join(ROOT, 'src/scripts/day-night')).filter((f) => /\.(m?js|ts)$/.test(f));
+    assert.ok(files.some((f) => f.endsWith('toggle/toggle.js')), 'toggle.js is there to search');
+    const writers = files.filter((f) => /setAttribute\(\s*['"]aria-checked['"]|ariaChecked\s*=(?!=)|toggleAttribute\(\s*['"]aria-checked/.test(readFileSync(join(ROOT, f), 'utf8')));
+    assert.deepEqual(writers, ['src/scripts/day-night/look.js']);
+    const t = toggleSource();
+    assert.doesNotMatch(t, /setAttribute\(\s*['"]aria-checked/);
+    assert.doesNotMatch(t, /ariaChecked\s*=/);
+    assert.doesNotMatch(t, /\[\s*['"]aria-checked['"]\s*\]\s*=/);
+  });
+});
+
+describe('Credit where it is due (the module half)', () => {
+  test('toggle.js opens with the approved three lines', () => {
+    const lines = toggleSource().split('\n').slice(0, 3);
+    assert.deepEqual(lines, [
+      '// Day/night toggle.',
+      '// Design: @kaolti, https://www.threads.com/@kaolti/post/Dfc8MwfgnRD',
+      '// Implementation: Ezra Hulsman, rebuilt from scratch; no code or assets from the original.',
+    ]);
+  });
+});
+
+describe('No ground of its own (the stylesheet)', () => {
+  const CSS = join(ROOT, 'src/styles/day-night.css');
+  const sheet = () => readFileSync(CSS, 'utf8');
+
+  test('day-night.css sets neither of the study\'s grey pages, and its stage paints no ground', () => {
+    const text = sheet();
+    for (const grey of ['#D8D8D8', '#141416', 'rgb(216 216 216', 'rgb(20 20 22', 'rgb(216, 216, 216', 'rgb(20, 20, 22']) assert.ok(!text.toUpperCase().includes(grey.toUpperCase()), grey);
+    assert.doesNotMatch(text, /--page\b/);
+    const stage = [...text.matchAll(/\.dn-stage\s*\{([^}]*)\}/g)].map((m) => m[1]).join(';');
+    assert.match(stage, /background:\s*transparent/);
+  });
+
+  test('the still\'s custom properties, by day and by night, are those render() writes at rest', async () => {
+    const { inkVars, restBox } = await import('../src/scripts/day-night/toggle/toggle.js');
+    const text = sheet().replace(/\/\*[\s\S]*?\*\//g, '');
+    const block = (sel) => {
+      const i = text.indexOf(sel + ' {');
+      assert.ok(i >= 0, `no block ${sel}`);
+      const body = text.slice(text.indexOf('{', i) + 1, text.indexOf('}', i));
+      return Object.fromEntries(body.split(';').map((d) => d.trim()).filter(Boolean).map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]));
+    };
+    for (const [look, sel] of [['day', '.dn-stage'], ['night', ':root[data-look="night"] .dn-stage']]) {
+      const css = block(sel);
+      for (const [name, value] of [...inkVars(look, look, 0, 0), ...restBox(look)]) assert.equal(css[name], value, `${look} ${name}`);
+    }
+  });
+
+  // task 6.4: "the well, knob and face ... reading no site token but the focus ring's ink"; the footer's
+  // layout (.foot, .dn) keeps to the page's side room and hairline like the rest of the chrome
+  test('the toggle\'s own styles (every .dn-* rule) read no site token but the focus ring\'s ink', () => {
+    const text = sheet().replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /\.dn-/.test(m[1]));
+    assert.ok(rules.length >= 10, `${rules.length} rules of the toggle read`);
+    const tokens = [...new Set(rules.flatMap((m) => [...m[2].matchAll(/var\(\s*(--[\w-]+)/g)].map((v) => v[1])))];
+    const own = /^--(tf[xy]|k[ltwhr]|c[ltw]|r[ltwh]|rf[wh]|p[ltwh]|floor-(top|bot)|shade(-y|-blur)?|wall-(line|blur)|lip-(well|under)|face-(top|bot)|knob-drop|track-drop-(a|y|blur)|dn-[\w-]+)$/;
+    assert.deepEqual(tokens.filter((t) => !own.test(t)), ['--stone-ink']);
   });
 });

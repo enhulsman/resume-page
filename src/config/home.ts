@@ -257,10 +257,14 @@ export const siteNav = {
   menu: 'Menu',
 };
 
-/** The footer on every page: the line, then site.name and a full stop (markup), then the verse, a link to site.quoteUrl. */
+/**
+ * The footer on every page: the line, then site.name and a full stop (markup), then the verse, a link to site.quoteUrl;
+ * after it the day/night switch, whose accessible name is `switch` (openspec day-night, decision 8).
+ */
 export const footer = {
   line: 'Made in Utrecht by',
   verse: 'Proverbs 3:5-7',
+  switch: 'Dark mode',
 };
 
 /** The upload Finance Bot's window answers (invented). */

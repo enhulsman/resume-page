@@ -13,7 +13,14 @@
 //   writer) and, with `store`, the key `look`. Every source but the switch calls it with setLook.
 // - Listeners: the device setting (only while nothing is stored), `storage` from other tabs (the key
 //   or the whole store; never stores), and `pageshow` from the back/forward cache (re-applies the
-//   rule). The switch's clicks and the toggle's callbacks are added by group 6.
+//   rule).
+// - The switch (group 6, design decisions 8 and 11): until the toggle's code arrives, a click on the
+//   footer's switch (Space and Enter included) flips the look at once and stores it. The code
+//   (toggle/toggle.js) is imported once the footer comes within one viewport height, not before
+//   `load`, by an IntersectionObserver and by a scroll check (either is enough); mounted, it takes the
+//   switch over and answers through onChoose (the visitor's choice: setChoice, stored) and onTurn (the
+//   page shows the look: setLook, source `switch`, instant until group 8). Beyond two viewport heights
+//   its WebGL context is released, and made again on the way back, by the same two means.
 // - `window.__look = { get, set, slow }` for tests: `set(look)` applies both without storing, with
 //   the source `test`; `slow` is the turn's slow-device flag (group 8).
 import { groundHex } from '../../config/looks.ts';
@@ -103,4 +110,70 @@ function install() {
   };
 }
 
-if (typeof window !== 'undefined' && typeof document !== 'undefined') install();
+// ---- the switch and the toggle ----
+
+const SWITCH = '[data-day-night] [role="switch"]';
+
+/** Before the toggle mounts: a click on the switch flips the look at once and stores it. */
+function flipNow(e) {
+  if (!e.target?.closest?.(SWITCH)) return;
+  const look = getLook() === 'night' ? 'day' : 'night';
+  setChoice(look, { store: true });
+  setLook(look, { source: 'switch', turn: true });
+}
+
+function toggleWhenNear() {
+  const el = document.querySelector('[data-day-night]');
+  if (!el) return;
+  document.addEventListener('click', flipNow);
+  let state = 'idle'; // idle, loading, mounted, failed
+  let handle = null, away = false, queued = 0;
+  // within k viewport heights of the screen, above or below
+  const near = (k) => {
+    const r = el.getBoundingClientRect(), h = innerHeight;
+    return r.bottom > -k * h && r.top < h + k * h && (r.width > 0 || r.height > 0);
+  };
+  async function load() {
+    state = 'loading';
+    try {
+      const { mount } = await import('./toggle/toggle.js');
+      handle = mount(el, {
+        look: getLook(),
+        onChoose: (look) => setChoice(look, { store: true }),
+        onTurn: (look) => setLook(look, { source: 'switch', turn: true }),
+      });
+      document.removeEventListener('click', flipNow);
+      state = 'mounted';
+      check();
+    } catch {
+      state = 'failed'; // the switch keeps flipping the look at once
+    }
+  }
+  function check() {
+    queued = 0;
+    if (state === 'idle' && near(1)) load();
+    else if (state === 'mounted') {
+      const far = !near(2);
+      if (far !== away) {
+        away = far;
+        if (far) handle.release(); else handle.restore();
+      }
+    }
+  }
+  const soon = () => { if (!queued) queued = requestAnimationFrame(check); };
+  function start() {
+    if (typeof IntersectionObserver === 'function') {
+      for (const margin of ['100% 0px', '200% 0px']) new IntersectionObserver(soon, { rootMargin: margin }).observe(el);
+    }
+    addEventListener('scroll', soon, { passive: true });
+    addEventListener('resize', soon, { passive: true });
+    check();
+  }
+  if (document.readyState === 'complete') start();
+  else addEventListener('load', start, { once: true });
+}
+
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  install();
+  toggleWhenNear();
+}

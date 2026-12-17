@@ -40,6 +40,8 @@ test('the config holds the chrome\'s words: the four page links, "Get in touch",
   assert.deepEqual([siteNav.cta.label, siteNav.cta.href], ['Get in touch', '/contact']);
   assert.equal(footer.line, 'Made in Utrecht by');
   assert.equal(footer.verse, 'Proverbs 3:5-7');
+  // openspec day-night (task 6.1): the switch's name, the toggle's one line of outsider text
+  assert.equal(footer.switch, 'Dark mode');
 });
 
 for (const path of PAGES) {
@@ -112,6 +114,13 @@ for (const path of INNER) {
     assert.equal(await foot.locator('a', { hasText: 'Proverbs 3:5-7' }).getAttribute('href'), site.quoteUrl);
     assert.doesNotMatch(await foot.innerText(), /dimension|perspective|Drawn/);
     assert.match(await foot.evaluate((f) => getComputedStyle(f).fontFamily), /^"?Archivo/);
+    // and the day/night switch (openspec day-night, stone-homepage "Inner pages carry the chrome"):
+    // exactly one switch in the footer, named from config, after the line
+    const sw = foot.locator('button[role="switch"]');
+    assert.equal(await sw.count(), 1, 'one switch in the footer');
+    assert.equal(await sw.getAttribute('aria-label'), footer.switch);
+    assert.match(await sw.getAttribute('aria-checked'), /^(true|false)$/);
+    assert.equal(await foot.evaluate((f) => !!(f.querySelector('p').compareDocumentPosition(f.querySelector('button[role="switch"]')) & Node.DOCUMENT_POSITION_FOLLOWING)), true, 'the line comes first');
     await context.close();
   });
 }
