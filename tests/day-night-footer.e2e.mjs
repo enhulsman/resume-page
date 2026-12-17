@@ -680,19 +680,32 @@ async function stillFlip() {
   const { page, errors } = await load(context, '/');
   await atFooter(page);
   await page.mouse.move(5, 5);
-  const anims = () => page.evaluate(() => document.getAnimations().filter((a) => !a.effect?.target?.closest?.('astro-dev-toolbar')).length);
+  const anims = () => page.evaluate(() => document.getAnimations()
+    .filter((a) => !a.effect?.target?.closest?.('astro-dev-toolbar'))
+    .map((a) => ({ kind: a.constructor.name, name: a.transitionProperty ?? a.animationName,
+      target: a.effect?.target?.outerHTML?.split('>')[0], pseudo: a.effect?.pseudoElement,
+      currentTime: a.currentTime, duration: a.effect?.getTiming().duration })));
   const shot = () => page.locator('footer.foot').screenshot({ caret: 'hide' });
-  const counts = [await anims()];
+  const animations = [await anims()];
   const a1 = await shot(); await frames(page, 30); const a2 = await shot();
+  await page.evaluate(() => {
+    const starts = window.__stillFlipStarts = [];
+    document.addEventListener('transitionrun', (e) => {
+      if (!e.target.closest?.('astro-dev-toolbar')) starts.push({
+        property: e.propertyName, target: e.target.outerHTML?.split('>')[0], pseudo: e.pseudoElement,
+      });
+    }, true);
+  });
   await page.locator('.dn-knob').click();
   const f = await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r({
     look: document.documentElement.getAttribute('data-look'), ground: getComputedStyle(document.body).backgroundColor,
     turning: document.documentElement.classList.contains('look-turning'), state: window.__toggle.state(),
   }))));
-  counts.push(await anims());
+  animations.push(await anims());
   const b1 = await shot(); await frames(page, 30); const b2 = await shot();
-  counts.push(await anims());
-  return { before: a1.equals(a2), after: b1.equals(b2), f, counts, errors };
+  animations.push(await anims());
+  const starts = await page.evaluate(() => window.__stillFlipStarts);
+  return { before: a1.equals(a2), after: b1.equals(b2), f, counts: animations.map((list) => list.length), animations, starts, errors };
 }
 
 test('A still flip: reduced motion, the footer still before and after, the look at once, no turning class, the toggle at rest in night', async () => {
@@ -707,14 +720,14 @@ test('A still flip: reduced motion, the footer still before and after, the look 
   assert.deepEqual(errors, []);
 });
 
-// The scenario's last clause. Outside the toggle's files: under reduced motion overzicht.css sets
-// `transition-duration: .01ms !important` on every element, with the initial `transition-property: all`,
-// so a change of look starts a 0.01 ms transition of every colour on the page (about 570 on `/`, gone
-// within three frames). Reported to the coordinator (group 6); whoever owns overzicht.css or the turn
-// (group 8) settles it.
-test('A still flip: document.getAnimations() is empty throughout', { todo: 'overzicht.css: reduced motion keeps 0.01 ms transitions of every property, so the flip starts one per colour on the page' }, async () => {
-  const { counts } = await stillFlip();
-  assert.deepEqual(counts, [0, 0, 0]);
+// The scenario's last clause. Under reduced motion overzicht.css sets `transition-duration: .01ms
+// !important` on every element, with the initial `transition-property: all`, so a change of look would
+// start a 0.01 ms transition of every colour on the page (about 570 on `/`). look.js holds every
+// transition off for an instant change (the root's `look-held` class, stone.css; task 8.4).
+test('A still flip: document.getAnimations() is empty throughout', async () => {
+  const { counts, animations, starts } = await stillFlip();
+  assert.deepEqual(counts, [0, 0, 0], JSON.stringify({ animations, starts }));
+  assert.deepEqual(starts, [], 'no CSS transition starts between samples');
 });
 
 test('A drag does not move the knob: reduced motion, pressed and moved 100 px left, the knob stays; released, the look is night', async () => {

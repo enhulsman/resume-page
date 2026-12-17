@@ -266,6 +266,58 @@
   }
 }
 
+/* ---- the turn between the looks (openspec day-night, design decision 9): while the root carries
+   look-turning (look.js, on a flip of the switch) every colour eases over --look-turn with the
+   toggle's own sine ease. Wrapped whole in :where(), so it carries no specificity (the pseudo-elements
+   keep only their own): an element with a transition of its own keeps it, and its inherited colours
+   still turn with its parent. The toggle is left out: its well, knob and shadows stay on the values
+   toggle.js writes every frame. No opacity: the windows' own plays would be caught. ---- */
+:where(html.look-turning *:not([data-day-night], [data-day-night] *)),
+:where(html.look-turning *:not([data-day-night], [data-day-night] *))::before,
+:where(html.look-turning *:not([data-day-night], [data-day-night] *))::after {
+  transition:
+    color var(--look-turn) cubic-bezier(0.37, 0, 0.63, 1),
+    background-color var(--look-turn) cubic-bezier(0.37, 0, 0.63, 1),
+    border-color var(--look-turn) cubic-bezier(0.37, 0, 0.63, 1),
+    outline-color var(--look-turn) cubic-bezier(0.37, 0, 0.63, 1),
+    box-shadow var(--look-turn) cubic-bezier(0.37, 0, 0.63, 1),
+    fill var(--look-turn) cubic-bezier(0.37, 0, 0.63, 1),
+    stroke var(--look-turn) cubic-bezier(0.37, 0, 0.63, 1);
+}
+/* the root keeps the colour-scheme of the look it turns from until the turn is over (look.js sets
+   data-turn-from): in Chromium a change of colour-scheme starts every declared colour's transition
+   again on each frame, holding the text at the old ink. Important: the night block's own
+   colour-scheme has a real specificity. */
+:where(html.look-turning[data-turn-from="day"]) { color-scheme: light !important; }
+:where(html.look-turning[data-turn-from="night"]) { color-scheme: dark !important; }
+/* a link that shows its parent's colour (look.js marks it for the turn) takes its parent's easing
+   colour: with a colour transition of its own, an explicit `inherit` (overzicht.css, `a`) starts it
+   again on every frame. A link that declares the same ink as its parent (.contact-links a and the
+   like) follows it too, where it would jump at once. */
+:where(html.look-turning a[data-turn-follow~="self"]:not([data-day-night] *)) { color: inherit !important; }
+/* Each mark names the element or pseudo-element that follows the link's easing ink. */
+:where(html.look-turning [data-turn-follow~="self"]:not([data-day-night], [data-day-night] *)),
+:where(html.look-turning [data-turn-follow~="before"]:not([data-day-night], [data-day-night] *))::before,
+:where(html.look-turning [data-turn-follow~="after"]:not([data-day-night], [data-day-night] *))::after {
+  transition:
+    background-color var(--look-turn) cubic-bezier(0.37, 0, 0.63, 1),
+    border-color var(--look-turn) cubic-bezier(0.37, 0, 0.63, 1),
+    outline-color var(--look-turn) cubic-bezier(0.37, 0, 0.63, 1),
+    box-shadow var(--look-turn) cubic-bezier(0.37, 0, 0.63, 1),
+    fill var(--look-turn) cubic-bezier(0.37, 0, 0.63, 1),
+    stroke var(--look-turn) cubic-bezier(0.37, 0, 0.63, 1);
+}
+/* an instant change of look (reduced motion, a page too slow to fade, a change from elsewhere) starts
+   no transition at all: look.js holds them off until a frame is drawn in the new look. Only the list
+   of properties, so it never competes with the reduced-motion rule's duration (overzicht.css). */
+:where(html.look-held, html.look-held *),
+:where(html.look-held *)::before,
+:where(html.look-held *)::after { transition-property: none !important; }
+/* Reduced motion also suppresses transitions from mounting, focus and other changes between flips. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-property: none !important; }
+}
+
 :root {
   --stone-sans: "Archivo", system-ui, sans-serif;
   --stone-gutter: clamp(16px, 2.2vw, 32px);
