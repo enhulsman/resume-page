@@ -16,6 +16,7 @@ builder sees another's half-written files, index or dev server:
 | 4 | 6 | worktree B | `day-night/6-footer` | 4323 | second |
 | 5 | 7 | worktree A | `day-night/7-name` | 4322 | first |
 | 5 | 8 | worktree B | `day-night/8-turn` | 4323 | second |
+| 5 | 6b | worktree C | `day-night/6b-arrival` | 4324 | third |
 | 6 | 9 to 12 | main checkout | `feat/day-night` | 4321 | (works on it) |
 
 - A wave starts only when the one before it is merged and green in the main checkout.
@@ -176,6 +177,31 @@ other places on the page, in the study as on the site.
 - [x] 6.6 `look.js`: the answers to `onChoose` (`setChoice`, stored) and `onTurn` (`setLook`, source `switch`, instant for now); import `toggle.js` when the footer comes within one viewport height and not before `load`, by observer and by the scroll check; hand the switch over at mount; the context released beyond two viewport heights, by the same two means
 - [x] 6.7 `npm run build`: report the toggle chunk's size, and confirm no page requests it at first load
 - [x] 6.8 Run all test commands and the day baseline
+
+## 6b. The toggle is never seen plain (worktree C, branch `day-night/6b-arrival`, port 4324; merged after group 8)
+
+Added on 17 December 2026 from Ezra's look at the build (design decision 8, "Built and changed").
+Owns: `src/scripts/day-night/look.js` (the loading part: `toggleWhenNear` and what it calls),
+`src/scripts/day-night/toggle/toggle.js` (the arrival only: what `mount()` shows first and how it
+fades in; no constant, field or motion changes), `src/styles/day-night.css`,
+`src/components/overzicht/Foot.astro`, `tests/day-night-footer.e2e.mjs` (the scenarios named in
+6b.1), `tests/day-night-toggle.test.mjs`, `tests/day-night-glass.e2e.mjs` only if "The context
+comes and goes" or a context count there needs the earlier request.
+
+- [x] 6b.1 Tests first (`tests/day-night-footer.e2e.mjs`): day-night "Hidden until live", "It arrives lit", "The fade leaves nothing behind", "Late, so the still", "Failed, so the still", "Still, it arrives at once"; the reworded "Not at first load" and "Mounting moves nothing"; "Before the drawing code arrives" unchanged in what it asserts
+- [x] 6b.2 `look.js`: the code imported once after `load` at the next idle moment; mounted when the footer is within one viewport height; the 1.5 s wait from the footer coming near; the still shown on failure or when the wait runs out
+- [x] 6b.3 `day-night.css`, `Foot.astro`, `toggle.js`: hidden with its space kept until the first frame is drawn; the 200 ms fade of the whole toggle with nothing left behind and the page light never above the page; at once under reduced motion; the 120 ms cross-fade kept for code that arrives over a shown still
+- [x] 6b.4 `npm run build`: confirm no page's HTML names the toggle's chunk and report when it is requested
+- [ ] 6b.5 Run all test commands (the coordinator runs the day baseline after the merge)
+
+Built on 17 December 2026: tests by an Opus builder, implementation by Codex Sol 6.2, reviewed by
+Codex Astra 6.3 (approved with five concerns: a click lost in the handover from the still, the fade's
+frames running off screen, the toggle pressable while still transparent, a dead still after a failed
+mount, a stale header comment), all five fixed by Sol 6.2. The build has 21 pages and none names the
+toggle's chunk (26 kB compressed); it is asked for once, after `load`, at the next idle moment. The
+footer's browser tests pass against a production build. Against a long-running dev server "Late, so
+the still" can fail: a page script that hot reload re-stamped can run after the test has stopped its
+clock, so the idle moment never comes. Run this file against a build.
 
 ## 7. The name by night (worktree A, port 4322)
 

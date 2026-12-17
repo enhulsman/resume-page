@@ -431,7 +431,22 @@ nothing else afterwards (decision 2). Until the toggle mounts, CSS draws a still
 and moon in the still are the build's rendering of `sunCells()` and `moonCells()` as an inline
 SVG. Whether the CSS still is close enough to the canvas frame that the swap is invisible is
 not determined; task 6.5 compares them and falls back to a short cross-fade of the canvases'
-opacity if not. `mount()` keeps the same button element (focus is not lost), adds the canvases
+opacity if not.
+
+**Built and changed, 17 December 2026.** The still is not close enough, and cannot be: it has no
+glow and no rim light, and the drawn sun and moon stand on the device's pixel grid (`cellSpan`),
+which a stylesheet cannot do. Measured at mount: the cells 1 px lower in the still at ratio 1,
+0.33 to 0.67 px at ratio 3, 0.38 px at 2.625, none at 2; the track's far end does not move. Ezra
+saw the 120 ms cross-fade as a jump on his phone and, slightly, on desktop. Decided by him: the
+toggle is never shown plain. With JavaScript on it is `visibility: hidden`, its space kept, until
+`mount()` has drawn its first frame, and then fades in whole over 200 ms; the still is the
+fallback only (the code failed, or has not mounted 1.5 s after the footer came near). So that the
+wait is rare the code is requested after `load` at the next idle moment instead of when the footer
+comes near (decision 11); mounting still waits for the footer. On no page is the toggle on the
+first screen at 1440x900 or 390x844 (nearest: `/contact`, 38 px below the fold at 1440x900). The
+fade must not put the page light above the page: `.dn-light` has `z-index: -1` and lies under
+everything only while no ancestor is a stacking context, which an opacity below 1 on `.dn` or
+`.dn-stage` would make it. `mount()` keeps the same button element (focus is not lost), adds the canvases
 (`aria-hidden="true"`), and takes over the click and key handling from `look.js`.
 
 Without JavaScript `[data-day-night]` is `display: none` (the layout already sets the class
@@ -549,10 +564,12 @@ into its own 2D canvas, the pattern `panes.js` already uses. It needs its own sm
 `packVec4` from the vendored `glfield.js`), because the study's `glField()` makes a context per
 canvas.
 
-- The module is imported when the footer comes within one viewport height
-  (`IntersectionObserver` with `rootMargin: 100% 0px`), and not before `load`. A check on
-  scroll, throttled to one a frame, does the same work for loading and for releasing the
-  context, as `chrome.js` lines 57 to 65 already do for the drawings: an observer that never
+- The module is imported after `load`, at the next idle moment (`requestIdleCallback` with a
+  timeout, a timer where there is none); 26 kB compressed, on every page. Until 17 December 2026
+  it was imported when the footer came within one viewport height; see decision 8. It is mounted
+  when the footer comes within one viewport height (`IntersectionObserver` with
+  `rootMargin: 100% 0px`). A check on scroll, throttled to one a frame, does the same work for
+  mounting and for releasing the context, as `chrome.js` lines 57 to 65 already do for the drawings: an observer that never
   fires must not leave the toggle unloaded or its context alive.
 - The context is made at mount and released (`WEBGL_lose_context`) when the stage is more than
   two viewport heights away; the 2D canvases keep their last frame; it is made again on the way
@@ -757,7 +774,6 @@ Not determined, each with what settles it:
   task 4.6, starting from decision 13's table.
 - The toggle's shipped size: the study has no build output; `npm run build` in task 6.7 reports
   the chunk. (The brief's "59 kB" could not be checked.)
-- Whether the CSS still matches the first canvas frame: task 6.5.
 - The strength of each layer of the name's light by night: task 7.2.
 - The order Astro emits the two stylesheets in: not needed by this design.
 

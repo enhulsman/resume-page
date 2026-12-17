@@ -194,7 +194,7 @@ Every page's footer SHALL hold the toggle once, at its full size: a track 295 by
 - **THEN** neither is part of `[data-day-night]` (the first is what lies above the footer, the second the link), and the link can be clicked
 
 ### Requirement: The toggle is a switch
-The toggle SHALL be one real `<button type="button" role="switch">` in every page's HTML from the first paint (the knob is the button, as built), named from config (`footer.switch` in `src/config/home.ts`). Its `aria-checked` SHALL state the choice, `true` for night and `false` for day, and SHALL have one writer (`look.js`; the toggle's code asks for it, it never sets the attribute): it changes at the click or key, on release after a drag, and when the look changes from outside; whenever nothing is in flight it agrees with `data-look`. In forced-colours mode (Windows high contrast) the switch SHALL keep a visible boundary and its focus ring, in system colours. Enter and Space SHALL flip it. Its canvases SHALL be `aria-hidden="true"`. Focused from the keyboard it SHALL show a ring in the look's ink, 2 px, at the toggle's own 10 px offset. It SHALL work before its drawing code has arrived, and when that code never arrives: a click, Enter or Space then flips the look at once and stores it, and the switch shows a still knob on the look's side, drawn in CSS at the same place and size.
+The toggle SHALL be one real `<button type="button" role="switch">` in every page's HTML from the first paint (the knob is the button, as built), named from config (`footer.switch` in `src/config/home.ts`). Its `aria-checked` SHALL state the choice, `true` for night and `false` for day, and SHALL have one writer (`look.js`; the toggle's code asks for it, it never sets the attribute): it changes at the click or key, on release after a drag, and when the look changes from outside; whenever nothing is in flight it agrees with `data-look`. In forced-colours mode (Windows high contrast) the switch SHALL keep a visible boundary and its focus ring, in system colours. Enter and Space SHALL flip it. Its canvases SHALL be `aria-hidden="true"`. Focused from the keyboard it SHALL show a ring in the look's ink, 2 px, at the toggle's own 10 px offset. It SHALL work when its drawing code is late or never arrives (requirement "The toggle is never seen plain" says when the still is shown): a click, Enter or Space then flips the look at once and stores it, and the switch shows a still knob on the look's side, drawn in CSS at the same place and size.
 
 #### Scenario: In the HTML
 - **GIVEN** the served HTML of `/`, `/projects/Henk`, `/blog/bible-tui`, `/resume` and `/contact` (fetched from the test server as text, no browser)
@@ -222,9 +222,42 @@ The toggle SHALL be one real `<button type="button" role="switch">` in every pag
 - **THEN** after the click `data-look` is `night`, `aria-checked` is `true`, `localStorage.look` is `night` and the still knob stands on the left; after Space they are `day`, `false`, `day` and the knob stands on the right; no error reaches the console
 
 #### Scenario: Mounting moves nothing
-- **GIVEN** `/` at 1440x900 and 390x844, scrolled to the bottom with the toggle's code held back, by day and by night
+- **GIVEN** `/` at 1440x900 and 390x844, scrolled to the bottom with the toggle's code held back until the still is shown (the wait run out on the test's clock), by day and by night
 - **WHEN** the knob's and the track's boxes and the footer's height are measured, the code is released, and they are measured again once `__toggle.ready`
 - **THEN** each box moved and resized by less than 1 px and the footer's height is the same
+
+### Requirement: The toggle is never seen plain
+Decided by Ezra on 17 December 2026, after seeing the build: the CSS still has no glow and no rim light, and its sun and moon stand up to 1 px off the drawn ones (the drawing code sets every cell on the device's pixel grid; a stylesheet cannot), so the change at mount showed. With JavaScript on, the toggle SHALL therefore be invisible (`visibility: hidden`: no paint, no focus, no click) with its space in the footer reserved, until its drawing code has mounted and drawn its first frame. It SHALL then fade in whole over 200 ms, at once under reduced motion; during the fade nothing of it SHALL move, resize or change but its opacity, and after the fade it SHALL be pixel for pixel the toggle it would have been without one (no stacking context, opacity or filter left behind). The CSS still SHALL be shown only as the fallback, at once, when the code fails to load or to mount, or when it has not mounted 1.5 s after the footer first came within one viewport height of the screen; code that arrives after the still is shown mounts over it with the 120 ms cross-fade of its canvases. The footer's height and the line's place SHALL be the same in all three states (hidden, still, live).
+
+#### Scenario: Hidden until live
+- **GIVEN** `/` at 1440x900 and at 390x844, by day and by night, the toggle's code held back and the page's timers on the test's clock, scrolled to the bottom
+- **WHEN** the toggle is read before the wait has run out, and Tab is pressed through the page
+- **THEN** `[data-day-night]` has computed `visibility: hidden`, a screenshot of its stage equals the page's ground with nothing drawn, the switch never takes focus, and the footer's height equals its height with the toggle live
+
+#### Scenario: It arrives lit
+- **GIVEN** the same page with the code held back, then released within the wait
+- **WHEN** the toggle is watched from the release until `__toggle.ready`, a screenshot taken at each frame the toggle is visible
+- **THEN** it is never visible without its canvases in place (no frame shows the CSS still), the knob's, the track's and every canvas's box is the same in every visible frame, and the last frame equals the live toggle at rest in that look (the same pixels as a page that was never held back, within 1 level)
+
+#### Scenario: The fade leaves nothing behind
+- **GIVEN** `/` by day and by night with the toggle ready and faded in
+- **WHEN** the computed style of `[data-day-night]` and of every element inside it is read
+- **THEN** none has an opacity below 1, a transition or animation running, a filter, or `will-change`; and none but those that had one before this requirement is a stacking context
+
+#### Scenario: Late, so the still
+- **GIVEN** `/` at 1440x900 by day, the code held back, scrolled to the bottom, the test's clock run 1.5 s on
+- **WHEN** the toggle is read, the switch is clicked, and then the code is released
+- **THEN** the still is visible and the click turns the look to night at once and stores it; once `__toggle.ready` the canvases are in place, the look is still night, and `aria-checked` is `true`
+
+#### Scenario: Failed, so the still
+- **GIVEN** `/` at 1440x900 with the request for the toggle's code aborted, scrolled to the bottom
+- **WHEN** the toggle is read without running the clock on
+- **THEN** the still is visible (computed `visibility: visible`) as soon as the request has failed
+
+#### Scenario: Still, it arrives at once
+- **GIVEN** `/` with reduced motion, the code held back and then released
+- **WHEN** the toggle becomes visible
+- **THEN** it is at full opacity in the first frame it is visible, and no CSS transition or animation ran on it
 
 ### Requirement: The toggle is the study's toggle, unchanged
 The toggle SHALL be the finished study (`studies/02-toggle`, commit `4f49c0a`), used as built: its motion, its cells, its light and its track are not redrawn, retimed or resized. Its modules `transition.js`, `rimfield.js`, `rim.js`, `glyphs.js`, `pixel.js`, `frame.js`, `color.js`, `glfield.js` and `page.js` and its data `rim.json`, `glyph.json` and `page.json` SHALL come along byte for byte under `src/scripts/day-night/toggle/`, the only edit allowed being the JSON import attribute Node needs; a manifest of their hashes, with the study's commit, SHALL fail a test when any of them changes. All 309 of the study's tests SHALL come along and pass under `node:test`, their bodies unchanged. In a slow drag the light SHALL arrive with the knob (`DRAG_AIM.knob` 0.5), Ezra's chosen departure from the original. The half that is rewritten for the site (`toggle.js` from the study's `main.js`, `day-night.css` from its `style.css`) SHALL draw and move the same toggle: the constants it takes from `main.js` (`INK` without its `page` entry, `WELL`, `KNOB`, `PITCH`, `TRACK_W`, `TRACK_H`, `TRACK_R`, `INSET`, `TOP`, `X`, `GEO`, `R`, `RM`, `KNOB_DRAW`, `GLYPH_SHIFT`) SHALL equal the study's; a click, a press held and released, a drag, a flick and a second click mid-flight SHALL give the study's motion; and the whole toggle as painted (well, knob, glass, shadows, cells and rim light together, over the same flat ground) SHALL match the study's. The toggle's frame loop SHALL stop at rest, and the first frame after a gesture wakes it SHALL advance its clock by one frame's time, never by the time it slept. The study's harness SHALL stay behind: no reference video, no speed, pause, step or auto-switch controls, no readout, no caption. Every one of the toggle's canvases SHALL show its bitmap 1:1 (its CSS size times the device pixel ratio is its bitmap size) at device pixel ratios 1, 1.5, 2, 2.625 and 3.
@@ -374,12 +407,12 @@ With `prefers-reduced-motion: reduce` the toggle SHALL be still: it is drawn at 
 - **THEN** within the next frames the toggle reports rest in night, `data-look` is `night`, and two screenshots of the footer 30 frames apart are identical
 
 ### Requirement: The toggle arrives late and costs nothing while away
-The toggle's drawing code SHALL NOT be part of any page's first load: it SHALL be requested only when the footer comes within one viewport height of the screen, and never before the page's `load` event. It SHALL hold a WebGL context only while its stage is within two viewport heights of the screen, at most one, and give it up beyond that; while it rests it SHALL draw nothing, also while the page scrolls; while it is off screen it SHALL run no animation frame loop. Loading the code and giving up the context SHALL NOT hang on an IntersectionObserver alone: a check on scroll does the same work, as the site's drawings already have. Without WebGL the toggle SHALL be still (as with reduced motion), drawn once per look by the study's own per-pixel fields. When the device pixel ratio changes (zoom, another screen) it SHALL be sized anew.
+The toggle's drawing code SHALL NOT be part of any page's first load: it SHALL be requested once, after the page's `load` event and when the browser is next idle (decided by Ezra on 17 December 2026, so that the toggle is live before the footer is reached; until then it was requested only when the footer came near), and it SHALL be mounted (its canvases made, a WebGL context taken) only when the footer comes within one viewport height of the screen. It SHALL hold a WebGL context only while its stage is within two viewport heights of the screen, at most one, and give it up beyond that; while it rests it SHALL draw nothing, also while the page scrolls; while it is off screen it SHALL run no animation frame loop. Mounting and giving up the context SHALL NOT hang on an IntersectionObserver alone: a check on scroll does the same work, as the site's drawings already have. Without WebGL the toggle SHALL be still (as with reduced motion), drawn once per look by the study's own per-pixel fields. When the device pixel ratio changes (zoom, another screen) it SHALL be sized anew.
 
 #### Scenario: Not at first load
-- **GIVEN** the homepage loaded at 1440x900 and at 390x844, left at the top until `load` and 60 animation frames after
-- **WHEN** the page's requests and `window.__toggle` are read, then the page is scrolled until the footer is within one viewport height
-- **THEN** before the scroll no request names the toggle's code and `window.__toggle` is undefined; after it the code is requested once and `__toggle.ready` becomes true
+- **GIVEN** the homepage loaded at 1440x900 and at 390x844, every request recorded with whether `load` had fired, left at the top until the toggle's code has arrived and 60 animation frames after
+- **WHEN** the page's requests, the footer and the live WebGL contexts are read, then the page is scrolled until the footer is within one viewport height
+- **THEN** no request names the toggle's code before `load`, and the served HTML names it nowhere (no `modulepreload`, no script); at the top the code has been requested exactly once, the footer holds no canvas, `__toggle.ready` is not true and the context count is 1; after the scroll `__toggle.ready` becomes true with no further request for the code
 
 #### Scenario: The context comes and goes
 - **GIVEN** the homepage at 390x844 with the page's WebGL contexts counted (live ones: created and not lost)
