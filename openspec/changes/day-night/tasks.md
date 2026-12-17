@@ -179,14 +179,18 @@ other places on the page, in the study as on the site.
 
 ## 7. The name by night (worktree A, port 4322)
 
+Built on 17 December 2026 by an Opus builder; reviewed by Codex Astra 6.3 (seven findings), fixed
+by Codex Sol 6.2. The night gain is 1.7 and the mouse's light by night 0.35 (design decision 6,
+"Built").
+
 Owns: `src/components/stone/Hero.astro`, `src/scripts/glass/arrival.js`,
 `src/scripts/glass/arrival-model.js`, `tests/day-night-hero.e2e.mjs`, `tests/glass-hero.test.mjs`,
 `tests/glass-hero.e2e.mjs`.
 
-- [ ] 7.1 Tests: stone-homepage "Stone-grey, not white", "Lit from below, more than by day", "Still, with reduced motion", "Lamps off", "The stone under the cards", "Never white" (`tests/day-night-hero.e2e.mjs`); `loopAmounts(card, 'night')` and the night gain of at least 1.25 (`tests/glass-hero.test.mjs`); a night pass for "The name stays readable" and the reworded "Motion off" (by day) in `tests/glass-hero.e2e.mjs`
-- [ ] 7.2 `arrival-model.js`: the night amounts and gain; `arrival.js`: the look read from `data-look` and on `lookchange`, the still light under reduced motion by night; the layers' night strengths set against "Never white" and 4.5:1, starting from the mock
-- [ ] 7.3 `Hero.astro`: `--name-ink`, `data-amount-night`, the `::after` kept under reduced motion by night, the cards' shadow in their own light's colour above 760 px
-- [ ] 7.4 Run all test commands and the day baseline
+- [x] 7.1 Tests: stone-homepage "Stone-grey, not white", "Lit from below, more than by day", "Still, with reduced motion", "Lamps off", "The stone under the cards", "Never white" (`tests/day-night-hero.e2e.mjs`); `loopAmounts(card, 'night')` and the night gain of at least 1.25 (`tests/glass-hero.test.mjs`); a night pass for "The name stays readable" and the reworded "Motion off" (by day) in `tests/glass-hero.e2e.mjs`
+- [x] 7.2 `arrival-model.js`: the night amounts and gain; `arrival.js`: the look read from `data-look` and on `lookchange`, the still light under reduced motion by night; the layers' night strengths set against "Never white" and 4.5:1, starting from the mock
+- [x] 7.3 `Hero.astro`: `--name-ink`, `data-amount-night`, the `::after` kept under reduced motion by night, the cards' shadow in their own light's colour above 760 px
+- [x] 7.4 Run all test commands and the day baseline
 
 ## 8. The fade: the site turns with the toggle (worktree B, port 4323)
 
