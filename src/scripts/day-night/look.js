@@ -135,8 +135,7 @@ export function setChoice(look, { store = false } = {}) {
 }
 
 /** Apply the rule as it stands now, from `source`; never stores. */
-function follow(source) {
-  const look = resolveLook(readChoice(), deviceDark());
+function follow(source, look = resolveLook(readChoice(), deviceDark())) {
   setChoice(look);
   setLook(look, { source });
 }
@@ -175,6 +174,10 @@ function install() {
       return { from, to, share, ready };
     },
   };
+
+  // A change in another tab can land between the head script and the storage listener.
+  const look = resolveLook(readChoice(), deviceDark());
+  if (look !== getLook()) follow('storage', look);
 }
 
 // ---- the switch and the toggle ----

@@ -316,7 +316,7 @@ let rim = null, rimFar = null, pageCanvas = null, rctx = null, fctx = null, pctx
 let callbacks = { onChoose: () => {}, onTurn: () => {}, onSlide: () => {} };
 let dpr = 1, CS = null, RSW = null, RSH = null, PSW = null, PSH = null;
 let glr = null; // the shared WebGL renderer, or null (released, lost, or never had)
-let canGL = false; // a context could be made at mount: the renderer is 'gl' and the toggle moves
+let canGL = false; // a context can still be made: use WebGL and let the toggle move
 let reducedMQ = null, dprMQ = null;
 let pageKey = '';
 let frameKey = ''; // performance pass: the last drawn frame (src/frame.js); an equal key draws nothing
@@ -392,13 +392,18 @@ function grab() {
 }
 // The knob centre's speed over the last 33 ms, CSS px per ms.
 const dragSpeed = () => knobSpeed(drag.samples, sim, DRAG.win);
-function release() {
+function release(cancelled = false) {
   const V = view(), g = drag;
-  tr = { ...releasePlan(V, g, GEO), t0: sim }; // fourteenth pass: the light goes on at its own speed
+  let plan = releasePlan(V, g, GEO);
+  // A cancelled drag takes the same release motion back to the committed look.
+  if (cancelled && plan.kTo !== theme) {
+    plan = releasePlan(V, { ...g, q: theme === g.from ? g.lo : g.hi }, GEO);
+  }
+  tr = { ...plan, t0: sim }; // fourteenth pass: the light goes on at its own speed
   const final = tr.kTo;
   drag = null;
   tr.off = caughtOff(V.box); // the pressed, stretched knob grows back into the release's own box over 90 ms
-  const chosen = final !== theme; // a drag that falls back is not a choice
+  const chosen = !cancelled && final !== theme; // a drag that falls back is not a choice
   theme = final;
   if (chosen) callbacks.onChoose(final);
 }
@@ -477,6 +482,7 @@ const setVar = (name, value) => stage.style.setProperty(name, value);
 const trackFix = { x: 0, y: 0 }, stageFix = { x: 0, y: 0 }; // CSS px added to the track's and the stage's places
 
 function render() {
+  if (canGL && !glr && !away && !makeGL()) fallBackToStill();
   const V = view();
   // while a drag holds the cloud mid-track it shimmers with the clock (drawCells), so every frame differs
   const shimmering = drag && clamp01(drag.q) > 0 && clamp01(drag.q) < 1;
@@ -490,7 +496,6 @@ function render() {
   frameKey = key;
   draws++;
   stale = false;
-  if (canGL && !glr && !away && makeGL()) pageKey = ''; // lost by the browser: a new context
   const { src, dst } = V;
   const kTheme = V.k; // 0 = src theme, 1 = dst theme
   const desat = Math.sin(Math.PI * kTheme) * 0.75;
@@ -718,7 +723,11 @@ function makeRenderer(w, h) {
     },
     lose() { r.lost = true; lose(); },
   };
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); r.lost = true; if (glr === r) { glr = null; frameKey = ''; pageKey = ''; } });
+  // The replacement owns the light fields, so the browser must not restore this context.
+  canvas.addEventListener('webglcontextlost', () => {
+    r.lost = true;
+    if (glr === r) { glr = null; frameKey = ''; pageKey = ''; }
+  }, { once: true });
   return r;
 }
 
@@ -807,8 +816,11 @@ function endPress() {
   wake();
 }
 function onCancel() {
-  if (stillMode) { press = null; return; }
-  endPress();
+  if (!press) return;
+  if (drag) release(true);
+  press = null;
+  report();
+  wake();
 }
 // keyboard (Enter / Space) arrives as a click with detail 0
 function onClick(e) {
@@ -853,11 +865,19 @@ function size() {
   stage.style.setProperty('--pw', `${PSW.css}px`); stage.style.setProperty('--ph', `${PSH.css}px`);
   frameKey = ''; pageKey = '';
   if (glr) { glr.lose(); glr = null; }
-  if (canGL && !away) makeGL();
 }
 function makeGL() {
   glr = makeRenderer(Math.max(rim.width, pageCanvas.width), Math.max(rim.height, pageCanvas.height));
   return glr;
+}
+function fallBackToStill() {
+  // A failed acquisition leaves the CPU to draw the committed look at rest.
+  canGL = false; stillMode = true;
+  tr = null; drag = null; press = null; angle = LIGHT[theme];
+  if (raf) cancelAnimationFrame(raf);
+  raf = 0;
+  frameKey = ''; pageKey = '';
+  report();
 }
 function watchRatio() {
   dprMQ?.removeEventListener('change', onRatio);
@@ -900,9 +920,9 @@ export function mount(el, { look = 'day', onChoose = () => {}, onTurn = () => {}
   rctx = rim.getContext('2d'); fctx = rimFar.getContext('2d'); pctx = pageCanvas.getContext('2d');
   // a context at mount, so the first frame of a flip is not held up by compiling (design decision 11)
   dpr = Math.min(3, window.devicePixelRatio || 1);
-  canGL = true; away = false;
+  away = false;
   size();
-  canGL = !!glr;
+  canGL = !!makeGL();
   reducedMQ = matchMedia('(prefers-reduced-motion: reduce)');
   stillMode = reducedMQ.matches || !canGL;
 
@@ -1009,7 +1029,10 @@ export function releaseGL() {
 export function restoreGL() {
   away = false;
   if (!root || glr || !canGL) return;
-  if (makeGL() && stale) { stale = false; frameKey = ''; pageKey = ''; render(); }
+  if (!makeGL()) {
+    fallBackToStill();
+    render();
+  } else if (stale) { stale = false; frameKey = ''; pageKey = ''; render(); }
 }
 
 /** Final teardown of a mounted toggle. The page only calls this to clean up a failed mount. */

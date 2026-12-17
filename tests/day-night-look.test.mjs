@@ -40,6 +40,53 @@ function fake({ stored = null, dark = false, throws = false, noMatchMedia = fals
 }
 const result = (f) => ({ look: f.attrs['data-look'], metas: f.metas.map((m) => m.content) });
 
+for (const [stored, name] of [
+  ['night', 'Install follows a stored look missed between boot and listener registration'],
+  ['day', 'Install stays quiet when storage agrees with the painted look'],
+]) {
+  test(name, async (t) => {
+    const f = fake({ stored: 'day' });
+    boot(f.window, f.document);
+    assert.equal(f.attrs['data-look'], 'day');
+
+    let current = 'day';
+    const storage = { ...f.window.localStorage, getItem: () => current };
+    const events = [];
+    const listeners = new EventTarget();
+    const knob = { setAttribute(key, value) { this[key] = value; } };
+    const document = Object.assign(new EventTarget(), f.document, {
+      querySelector: () => null,
+      querySelectorAll: (selector) => selector === '[data-day-night] [role="switch"]'
+        ? [knob] : f.document.querySelectorAll(selector),
+    });
+    document.documentElement.classList = new Set();
+    document.addEventListener('lookchange', ({ detail }) => events.push(detail));
+
+    for (const [key, value] of Object.entries({
+      window: f.window, document, localStorage: storage, requestAnimationFrame: () => 1,
+      matchMedia: (query) => ({ ...f.window.matchMedia(query), addEventListener() {} }),
+      addEventListener(type, listener) {
+        if (type === 'storage') current = stored;
+        listeners.addEventListener(type, listener);
+      },
+    })) {
+      const saved = Object.getOwnPropertyDescriptor(globalThis, key);
+      Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+      t.after(() => {
+        if (saved) Object.defineProperty(globalThis, key, saved);
+        else delete globalThis[key];
+      });
+    }
+
+    await import(`../src/scripts/day-night/look.js?install=${stored}`);
+
+    assert.deepEqual(result(f), { look: stored, metas: [HEX[stored], HEX[stored]] });
+    assert.equal(knob['aria-checked'], String(stored === 'night'));
+    assert.deepEqual(events, stored === 'night' ? [{ look: 'night', source: 'storage' }] : []);
+    assert.deepEqual(f.writes, []);
+  });
+}
+
 test('The rule, as a function: only the exact strings day and night count as a choice', () => {
   const table = [
     [['night', false], 'night'],
