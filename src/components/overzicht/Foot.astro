@@ -3,7 +3,7 @@
 // the full stop after the name is markup. Under the line, the day/night toggle (openspec day-night,
 // task 6.3): one real switch from the first paint, the knob being the button; look.js writes its
 // aria-checked and flips the look by click until the drawing code (src/scripts/day-night/toggle/)
-// arrives and mounts its canvases here. Until then the CSS draws it still (src/styles/day-night.css):
+// arrives and mounts its canvases here. If the code is late or fails, CSS draws the still fallback:
 // the well, the glass and, below, the cells at rest by day and by night as an SVG, from restCells().
 // The band around the footer spans the page and clips the toggle's light where the screen ends.
 import site from "../../config/site";
@@ -16,7 +16,7 @@ const f = (n: number) => +n.toFixed(3);
 <div class="foot-band">
 <footer class="foot">
   <p>{footer.line} {site.name}. <a href={site.quoteUrl}>{footer.verse}</a></p>
-  <div class="dn" data-day-night>
+  <div class="dn" data-day-night data-toggle-arrival="hidden">
     <div class="dn-stage">
       <div class="dn-track">
         <button class="dn-knob" type="button" role="switch" aria-checked="false" aria-label={footer.switch}>

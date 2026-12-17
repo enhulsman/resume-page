@@ -11,7 +11,7 @@
    page and clips the sides at the screen's edge. The footer keeps its own margins and its border-top
    rule, its toggle side rounded to a whole CSS px.
 
-   Before the code mounts, this sheet draws the toggle still at its exact boxes: the well and the
+   If the code is late or fails, this sheet draws the toggle still at its exact boxes: the well and the
    glass from the custom properties render() writes at rest (the same values, from inkVars() and
    restBox() in src/scripts/day-night/toggle/toggle.js; a unit test holds them equal), the knob left
    by night and right by day, and the sun or the moon from the inline SVG Foot.astro renders. Mounted,
@@ -123,6 +123,8 @@
   }
 }
 html:not(.js) [data-day-night] { display: none; }
+[data-toggle-arrival="hidden"] { visibility: hidden; }
+[data-toggle-arrival="live"] .dn-still { display: none; }
 
 /* ---- the page light: the code's canvas, under everything on the page (no ancestor is a stacking context) ---- */
 .dn-light {

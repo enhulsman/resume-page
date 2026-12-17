@@ -21,7 +21,7 @@
 // - The page light: only the study's near glow (page.js), faded out before the stage's edge, added to the site's
 //   ground and written as the least alpha that gives that over the ground; nowhere an edge, no ground of its own.
 // - Still (reduced motion, or no WebGL): rest frames only; a press, Enter or Space flips at once.
-// - window.__toggle for tests: ready, renderer, gl, draws, frames, at, rest, step, probe, state, manual().
+// - window.__toggle for tests: ready, renderer, gl, draws, frames, arrivalFrames, at, rest, step, probe, state, manual().
 import { sunCells, moonCells, cellInk, cellDims } from './glyphs.js';
 import {
   TIMING, LIGHT, KNOB_TRAVEL, PRESS, DRAG, orbitTo, leadFrom, pairCells, particleAt, pressScale, releaseScale, interruptPlan, boxFade,
@@ -324,7 +324,7 @@ let pageKey = '';
 let frameKey = ''; // performance pass: the last drawn frame (src/frame.js); an equal key draws nothing
 let stale = false; // a frame skipped while the context was released: drawn when it comes back
 let listeners = [];
-let fadeTimer = 0;
+let fadeFrame = 0;
 let away = false; // the context was given up (the stage is far away) until restore()
 
 // ---- state ----
@@ -900,17 +900,15 @@ export function mount(el, { look = 'day', onChoose = () => {}, onTurn = () => {}
   watchRatio();
   document.fonts?.ready.then(realign);
 
-  // The CSS still stood here until now; the canvases arrive over 120 ms where they differ from it (task 6.5).
-  const layers = [pageCanvas, rimFar, rim, cells];
-  const quick = reducedMQ.matches;
-  if (!quick) for (const c of layers) c.style.opacity = '0';
   render();
+  let arrivalFrames = 0;
   const api = {
     ready: false,
     get renderer() { return canGL ? 'gl' : 'cpu'; },
     get gl() { return !!glr; },
     get draws() { return draws; },
     get frames() { return frames; },
+    get arrivalFrames() { return arrivalFrames; },
     // read-only state: the clock, the theme, the motion's mode, ms into the motion, the look the page was told
     state: () => ({ sim, theme, mode: tr ? tr.mode ?? 'switch' : drag ? 'drag' : 'rest', t: tr ? sim - tr.t0 : null, shown, still: stillMode }),
     // jump to a given moment of a switch from `from` (null: at rest); `s` fixes the cell pairing
@@ -944,19 +942,37 @@ export function mount(el, { look = 'day', onChoose = () => {}, onTurn = () => {}
     },
   };
   window.__toggle = api;
+  const overStill = el.dataset.toggleArrival === 'still';
+  // Fade the stage's children separately: the page light must keep its place below the page.
+  const layers = overStill ? [pageCanvas, rimFar, rim, cells] : [pageCanvas, track];
+  const onScreen = () => {
+    const r = stage.getBoundingClientRect();
+    return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+  };
   const done = () => {
-    if (still) still.style.display = 'none';
-    for (const c of layers) { c.style.transition = ''; c.style.opacity = ''; }
-    if (still) still.style.transition = '';
+    el.dataset.toggleArrival = 'live';
+    for (const layer of layers) layer.style.removeProperty('opacity');
+    still?.style.removeProperty('opacity');
     api.ready = true;
   };
-  if (quick) done();
+  if (reducedMQ.matches || !onScreen()) done();
   else {
-    requestAnimationFrame(() => {
-      for (const c of layers) { c.style.transition = 'opacity 120ms linear'; c.style.opacity = '1'; }
-      if (still) { still.style.transition = 'opacity 120ms linear'; still.style.opacity = '0'; }
-      fadeTimer = setTimeout(() => { fadeTimer = 0; requestAnimationFrame(done); }, 120);
-    });
+    for (const layer of layers) layer.style.opacity = '0';
+    const start = performance.now(), duration = overStill ? 120 : 200;
+    const fade = (now) => {
+      fadeFrame = 0;
+      const progress = clamp01((now - start) / duration);
+      if (progress === 1 || reducedMQ.matches || !onScreen()) return done();
+      for (const layer of layers) layer.style.opacity = String(progress);
+      if (progress > 0 && el.dataset.toggleArrival === 'hidden') el.dataset.toggleArrival = 'live';
+      if (overStill && still) still.style.opacity = String(1 - progress);
+      queueFade();
+    };
+    const queueFade = () => {
+      fadeFrame = requestAnimationFrame(fade);
+      arrivalFrames++;
+    };
+    queueFade();
   }
   return { dispose, release: releaseGL, restore: restoreGL };
 }
@@ -973,7 +989,7 @@ export function restoreGL() {
   if (makeGL() && stale) { stale = false; frameKey = ''; pageKey = ''; render(); }
 }
 
-/** Take the toggle off the page: listeners, loop, context and canvases; the CSS still shows again. */
+/** Final teardown of a mounted toggle. The page only calls this to clean up a failed mount. */
 export function dispose() {
   if (!root) return;
   for (const off of listeners) off();
@@ -981,14 +997,18 @@ export function dispose() {
   dprMQ?.removeEventListener('change', onRatio); dprMQ = null;
   if (raf) cancelAnimationFrame(raf);
   raf = 0;
-  if (fadeTimer) clearTimeout(fadeTimer);
-  fadeTimer = 0;
+  if (fadeFrame) cancelAnimationFrame(fadeFrame);
+  fadeFrame = 0;
   releaseGL();
   away = false;
   for (const c of [pageCanvas, rimFar, rim, cells]) c?.remove();
-  if (still) { still.style.display = ''; still.style.opacity = ''; still.style.transition = ''; }
-  for (const name of [...stage.style].filter((n) => n.startsWith('--'))) stage.style.removeProperty(name);
-  stage.style.removeProperty('margin-left'); stage.style.removeProperty('margin-top');
+  still?.style.removeProperty('opacity');
+  track?.style.removeProperty('opacity');
+  if (stage) {
+    for (const name of [...stage.style].filter((n) => n.startsWith('--'))) stage.style.removeProperty(name);
+    stage.style.removeProperty('margin-left'); stage.style.removeProperty('margin-top');
+  }
+  root.dataset.toggleArrival = 'still';
   root = stage = track = knob = still = cells = cctx = halo = hctx = rim = rimFar = pageCanvas = rctx = fctx = pctx = null;
   callbacks = { onChoose: () => {}, onTurn: () => {} };
   if (window.__toggle) window.__toggle.ready = false;

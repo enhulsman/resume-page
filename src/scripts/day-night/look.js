@@ -15,13 +15,13 @@
 // - Listeners: the device setting (only while nothing is stored), `storage` from other tabs (the key
 //   or the whole store; never stores), and `pageshow` from the back/forward cache (re-applies the
 //   rule).
-// - The switch (group 6, design decisions 8 and 11): until the toggle's code arrives, a click on the
-//   footer's switch (Space and Enter included) flips the look at once and stores it. The code
-//   (toggle/toggle.js) is imported once the footer comes within one viewport height, not before
-//   `load`, by an IntersectionObserver and by a scroll check (either is enough); mounted, it takes the
-//   switch over and answers through onChoose (the visitor's choice: setChoice, stored) and onTurn (the
-//   page shows the look: setLook, source `switch`, fading when allowed). Beyond two viewport heights
-//   its WebGL context is released, and made again on the way back, by the same two means.
+// - The switch (group 6, design decisions 8 and 11): import the drawing code once, at idle after
+//   load. An IntersectionObserver or a scroll check mounts it within one viewport height of the
+//   footer. The hidden switch gives way to a CSS still if loading or mounting fails, or if 1.5 s
+//   passes after the footer comes near. The still flips and stores the look on click, Space or
+//   Enter. Any press begun on the still finishes there before mount takes over via onChoose
+//   (setChoice, stored) and onTurn (setLook, source `switch`, fading when allowed). The observer and scroll check also
+//   release WebGL beyond two viewport heights and restore it on the way back.
 // - `window.__look = { get, set, slow }` for tests: `set(look)` applies both without storing, with
 //   the source `test`; `slow` is the turn's slow-device flag.
 import { groundHex } from '../../config/looks.ts';
@@ -347,52 +347,116 @@ function flipNow(e) {
 function toggleWhenNear() {
   const el = document.querySelector('[data-day-night]');
   if (!el) return;
-  document.addEventListener('click', flipNow);
-  let state = 'idle'; // idle, loading, mounted, failed
-  let handle = null, away = false, queued = 0;
+  const knob = el.querySelector('[role="switch"]');
+  const fallback = new AbortController();
+  const { signal } = fallback;
+  const pointers = new Set(), keys = new Set();
+  let settling = 0;
+  let drawing, failed = false;
+  let handle; // Disposing a mounted toggle is final teardown. The page only releases and restores its context.
+  let away = false, queued = 0, waitTimer = 0;
+  // The release's native click still belongs to flipNow. Retry after the input event's default action.
+  function settlePress() {
+    if (!settling) settling = requestAnimationFrame(() => { settling = 0; check(); });
+  }
+  document.addEventListener('click', flipNow, { signal });
+  knob.addEventListener('pointerdown', (e) => {
+    if (e.button === 0) pointers.add(e.pointerId);
+  }, { signal });
+  function endPointer(e) {
+    if (pointers.delete(e.pointerId)) settlePress();
+  }
+  addEventListener('pointerup', endPointer, { capture: true, signal });
+  addEventListener('pointercancel', endPointer, { capture: true, signal });
+  knob.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') keys.add(e.key);
+  }, { signal });
+  knob.addEventListener('keyup', (e) => {
+    if (keys.delete(e.key)) settlePress();
+  }, { signal });
+  knob.addEventListener('blur', () => {
+    if (!keys.size) return;
+    keys.clear();
+    settlePress();
+  }, { signal });
+  addEventListener('blur', () => {
+    if (!pointers.size && !keys.size) return;
+    pointers.clear();
+    keys.clear();
+    settlePress();
+  }, { signal });
   // within k viewport heights of the screen, above or below
   const near = (k) => {
     const r = el.getBoundingClientRect(), h = innerHeight;
     return r.bottom > -k * h && r.top < h + k * h && (r.width > 0 || r.height > 0);
   };
+  function stopWaiting() {
+    clearTimeout(waitTimer);
+    waitTimer = 0;
+  }
+  function showStill() {
+    stopWaiting();
+    el.dataset.toggleArrival = 'still';
+  }
+  function fail() {
+    failed = true;
+    showStill(); // flipNow remains active
+  }
   async function load() {
-    state = 'loading';
     try {
-      const { mount } = await import('./toggle/toggle.js');
-      handle = mount(el, {
+      drawing = await import('./toggle/toggle.js');
+    } catch {
+      fail();
+      return;
+    }
+    check();
+  }
+  function mount() {
+    try {
+      handle = drawing.mount(el, {
         look: getLook(),
         onChoose: (look) => setChoice(look, { store: true }),
         onTurn: (look) => setLook(look, { source: 'switch', turn: true }),
       });
-      document.removeEventListener('click', flipNow);
-      state = 'mounted';
-      check();
     } catch {
-      state = 'failed'; // the switch keeps flipping the look at once
+      drawing.dispose(); // drop any canvases, listeners and context left by a partial mount
+      fail();
+      return;
     }
+    stopWaiting();
+    fallback.abort();
   }
   function check() {
-    queued = 0;
-    if (state === 'idle' && near(1)) load();
-    else if (state === 'mounted') {
+    if (handle) {
       const far = !near(2);
       if (far !== away) {
         away = far;
         if (far) handle.release(); else handle.restore();
       }
+    } else if (!failed && near(1)) {
+      if (drawing) {
+        if (!pointers.size && !keys.size && !settling) mount();
+      } else if (!waitTimer && el.dataset.toggleArrival === 'hidden') {
+        waitTimer = setTimeout(showStill, 1500);
+      }
     }
   }
-  const soon = () => { if (!queued) queued = requestAnimationFrame(check); };
-  function start() {
-    if (typeof IntersectionObserver === 'function') {
-      for (const margin of ['100% 0px', '200% 0px']) new IntersectionObserver(soon, { rootMargin: margin }).observe(el);
-    }
-    addEventListener('scroll', soon, { passive: true });
-    addEventListener('resize', soon, { passive: true });
-    check();
+  const soon = () => {
+    if (!queued) queued = requestAnimationFrame(() => { queued = 0; check(); });
+  };
+  if (typeof IntersectionObserver === 'function') {
+    for (const margin of ['100% 0px', '200% 0px']) new IntersectionObserver(soon, { rootMargin: margin }).observe(el);
   }
-  if (document.readyState === 'complete') start();
-  else addEventListener('load', start, { once: true });
+  addEventListener('scroll', soon, { passive: true });
+  addEventListener('resize', soon, { passive: true });
+  check();
+
+  function afterLoad() {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(load, { timeout: 1000 });
+    else setTimeout(load, 0);
+  }
+  if (document.readyState === 'complete') afterLoad();
+  else addEventListener('load', afterLoad, { once: true });
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {

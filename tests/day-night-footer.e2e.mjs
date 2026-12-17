@@ -1,6 +1,8 @@
 // The footer, the switch and the toggle in a real browser (openspec day-night, task 6.1): where it
 // stands (desktop, phone, the light that takes no clicks), the switch in the HTML, by keyboard, in
-// forced colours, before its code arrives and when it arrives; the same toggle as the study (motion,
+// forced colours, before its code arrives and when it arrives; never seen plain (task 6b.1: hidden until
+// live, it arrives lit, the fade leaves nothing behind, late or failed so the still, still it arrives at
+// once, mounting moves nothing); the same toggle as the study (motion,
 // canvases, the whole composite, waking from rest, every density); its ground (the stage's edge, no
 // edge, no ground of its own); still on request; loading late (not at first load, the context coming
 // and going, without an observer, nothing drawn at rest, without WebGL, the harness left behind); and
@@ -310,31 +312,602 @@ test('Before the drawing code arrives: its request aborted, a click and Space fl
   assert.deepEqual(errors.filter((e) => !/Failed to load resource/.test(e)), []);
 });
 
-for (const [width, height] of [[1440, 900], [390, 844]]) {
-  test(`Mounting moves nothing: ${width}x${height}, by day and by night, the knob, the track and the footer as the CSS still drew them`, async () => {
+// ---------- the toggle on the test's clock (requirement "The toggle is never seen plain", task 6b.1) ----------
+//
+// What these tests assume of the implementation, and nothing more (the handover note repeats it):
+// - hidden: `[data-day-night]` has computed `visibility: hidden` (and so does the knob);
+// - the still shown: `[data-day-night]` and the knob are `visibility: visible`, the stage holds no canvas,
+//   and `.dn-still` is displayed;
+// - live: the four canvases are in the stage and `window.__toggle.ready` is true once the fade is over;
+//   `window.__toggle` exists from mount() on;
+// - "the code has been requested": the test's own route on ENTRY was called (test-side state);
+// - the page's timers run on Playwright's clock (`context.clock.install()` before the first page): the idle
+//   request, the 1.5 s wait and any frame the fade waits on are driven by `page.clock.runFor`; once the page
+//   has loaded the clock is paused, so no wait runs out unless the test runs it on.
+// While the clock is paused the page's requestAnimationFrame is the clock's too: no helper here that waits on
+// a page frame (`frames`, `turn`, `waitForFunction`) is used then; the page is read with evaluate and polled
+// from Node.
+
+const WAIT = 1500; // ms from the footer coming within one viewport height to the still, when the code is late
+const TICK = 16; // one frame on the test's clock
+
+/** Everything a test reads of the toggle at one moment (runs in the page; also inside the sampler below). */
+function readToggle() {
+  const el = document.querySelector('[data-day-night]');
+  if (!el) return null;
+  const cs = (n) => getComputedStyle(n);
+  // opacity as painted: the element's own times every ancestor's up to and including [data-day-night]
+  const eff = (n) => { let o = 1; for (let x = n; x; x = x === el ? null : x.parentElement) o *= parseFloat(cs(x).opacity); return Math.round(o * 1000) / 1000; };
+  const stacking = (n) => {
+    if (!n) return false;
+    const s = cs(n);
+    return (s.position !== 'static' && s.zIndex !== 'auto') || s.position === 'fixed' || s.position === 'sticky' || parseFloat(s.opacity) < 1 ||
+      s.transform !== 'none' || s.translate !== 'none' || s.rotate !== 'none' || s.scale !== 'none' || s.perspective !== 'none' ||
+      s.filter !== 'none' || s.backdropFilter !== 'none' || s.mixBlendMode !== 'normal' || s.isolation === 'isolate' ||
+      s.willChange !== 'auto' || /paint|layout|strict|content/.test(s.contain) || s.clipPath !== 'none' || s.maskImage !== 'none';
+  };
+  const q = (sel) => el.querySelector(sel);
+  const knob = q('.dn-knob'), still = q('.dn-still'), light = q('.dn-light'), track = q('.dn-track'), stage = q('.dn-stage');
+  const box = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 1000) / 1000); };
+  const line = document.querySelector('footer.foot > p');
+  return {
+    visibility: cs(el).visibility,
+    knobVisibility: knob ? cs(knob).visibility : null,
+    canvases: el.querySelectorAll('canvas').length,
+    still: !!still && cs(still).display !== 'none' && cs(still).visibility === 'visible' && eff(still) > 0,
+    opacity: { light: light ? eff(light) : null, track: track ? eff(track) : null },
+    stacking: { dn: stacking(el), stage: stacking(stage) },
+    anims: el.getAnimations({ subtree: true }).map((a) => `${a.constructor.name} ${a.transitionProperty ?? a.animationName ?? ''} on ${a.effect?.target?.className?.baseVal ?? a.effect?.target?.className ?? '?'}`),
+    boxes: { knob: box(knob), track: box(track), canvases: [...el.querySelectorAll('canvas')].map((c) => [c.className, ...box(c)]) },
+    mounted: !!window.__toggle,
+    ready: window.__toggle?.ready === true,
+    foot: document.querySelector('footer.foot').getBoundingClientRect().height,
+    // the footer's line: x, top in the document, width, height
+    line: (() => { const b = line.getBoundingClientRect(); return [b.x, b.top + scrollY, b.width, b.height]; })(),
+  };
+}
+/** The record of every change to the toggle (attributes, children, the root's look), and any CSS transition or animation that ran inside it. */
+function sampler(read) {
+  window.__dnLog = [];
+  window.__dnEvents = [];
+  const log = (why) => { try { const r = read(); if (r) window.__dnLog.push({ why, t: performance.now(), ...r }); } catch (e) { window.__dnLog.push({ why: 'error ' + e }); } };
+  for (const type of ['transitionrun', 'transitionstart', 'animationstart']) {
+    document.addEventListener(type, (e) => { if (e.target?.closest?.('[data-day-night]')) window.__dnEvents.push(`${type} ${e.propertyName ?? e.animationName} on ${e.target.className?.baseVal ?? e.target.className}`); }, true);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const el = document.querySelector('[data-day-night]');
+    if (!el) return;
+    const mo = new MutationObserver(() => log('change'));
+    mo.observe(el, { subtree: true, attributes: true, childList: true });
+    mo.observe(document.documentElement, { attributes: true });
+    log('start');
+  });
+}
+const SAMPLER = `(${sampler.toString()})(${readToggle.toString()})`;
+
+const read = (page) => page.evaluate(readToggle);
+const show = (r) => JSON.stringify({ visibility: r.visibility, knob: r.knobVisibility, canvases: r.canvases, still: r.still, opacity: r.opacity, mounted: r.mounted, ready: r.ready });
+const isHidden = (r) => r.visibility === 'hidden' && r.knobVisibility === 'hidden';
+const isStill = (r) => r.visibility === 'visible' && r.knobVisibility === 'visible' && r.canvases === 0 && r.still;
+
+/** Fails with `message` unless `promise` settles within `ms` (real time). */
+function within(promise, ms, message) {
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(() => no(new assert.AssertionError({ message: message() })), ms); timer.unref?.(); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+/**
+ * Polls `fn` in the page from Node (the page's own timers may be paused) until it is truthy. With `budget`, it
+ * runs the test's clock one frame on after each `every` ms of real time without success, never more than
+ * `budget` ms of the page's time in all: for an implementation that waits a frame before it mounts.
+ */
+async function until(page, fn, { timeout = 60000, every = 500, budget = 0, message }) {
+  const t0 = Date.now();
+  let last = t0, spent = 0, v;
+  for (;;) {
+    v = await page.evaluate(fn);
+    if (v) return v;
+    if (Date.now() - t0 > timeout) assert.fail(message(await read(page), spent));
+    if (budget && spent < budget && Date.now() - last >= every) { await page.clock.runFor(TICK); spent += TICK; last = Date.now(); }
+    await new Promise((r) => setTimeout(r, 50)); // the poll's interval, not a wait for anything to happen
+  }
+}
+/** The page's clock paused now (it ran with real time through the load). */
+async function pause(page) {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 500); // ahead of the time that passes before the call lands; the page is at the top
+}
+/**
+ * Scrolled to the bottom, returning once the page's `scroll` event has been dispatched (a real event, not on the
+ * clock): the page's own scroll listener (registered at load, so before this one) has run by then, and whatever
+ * it queued on the clock fires on the next runFor. Returns at once if the page is already there.
+ */
+const scrollDown = (page) => page.evaluate(() => new Promise((done) => {
+  const to = document.documentElement.scrollHeight - innerHeight;
+  if (Math.abs(scrollY - to) < 1) return done();
+  addEventListener('scroll', () => done(), { once: true });
+  window.scrollTo(0, document.documentElement.scrollHeight);
+}));
+/**
+ * A route on the toggle's entry module that holds the next request (once armed) until opened, then continues or
+ * aborts it; `requested` resolves when that request arrives. Requests while not armed pass at once.
+ */
+async function gateOn(context) {
+  const g = { asked: [] };
+  let held = null, open = null, then = 'continue', arrived = null;
+  g.hold = (how = 'continue') => {
+    held = new Promise((r) => { open = r; });
+    then = how;
+    g.requested = new Promise((r) => { arrived = r; });
+  };
+  g.open = () => open?.();
+  await context.route(ENTRY, async (route) => {
+    g.asked.push(route.request().url());
+    const wait = held, how = then, tell = arrived;
+    held = null; then = 'continue'; arrived = null;
+    tell?.();
+    if (wait) await wait;
+    if (how === 'abort') await route.abort(); else await route.continue();
+  });
+  return g;
+}
+/** Loads `/` in a new page of `context` on a `look` device (nothing stored), the next code request held; paused, scrolled to the bottom, the check run, the code requested. */
+async function heldAtFooter(context, gate, look, how = 'continue') {
+  const page = await context.newPage();
+  const scripts = [], failedScripts = [];
+  page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url()); });
+  page.on('requestfailed', (r) => {
+    if (r.resourceType() === 'script') failedScripts.push({ url: r.url(), error: r.failure()?.errorText });
+  });
+  await page.addInitScript(() => {
+    // At DOMContentLoaded Playwright has installed its clock, and the site's load handler is still ahead.
+    document.addEventListener('DOMContentLoaded', () => {
+      const requestIdle = window.requestIdleCallback;
+      if (!requestIdle) return;
+      const idle = window.__dnIdle = { scheduled: [], ran: [] };
+      window.requestIdleCallback = (callback, options) => {
+        idle.scheduled.push(Date.now());
+        return requestIdle.call(window, (deadline) => {
+          idle.ran.push(Date.now());
+          callback(deadline);
+        }, options);
+      };
+    }, { once: true });
+  });
+  await page.emulateMedia({ colorScheme: look === 'night' ? 'dark' : 'light' });
+  gate.hold(how);
+  const { errors } = await load(context, '/', { page });
+  await pause(page);
+  assert.equal(await lookOf(page), look, `the page loaded by ${look}`);
+  await scrollDown(page);
+  await page.clock.runFor(100); // the scroll check (a frame) and the idle request (on the clock: 0 to 50 ms) run
+  try {
+    await within(gate.requested, 30000, () => 'the toggle\'s code was not requested within 30 s of real time after load, scrolled to the footer, with 100 ms run on the clock');
+  } catch (error) {
+    const snapshot = await within(page.evaluate((pattern) => {
+      const code = new RegExp(pattern);
+      // Playwright's fake performance timeline returns no resource entries.
+      const timing = window.__pwClock?.builtins?.performance ?? performance;
+      return {
+        readyState: document.readyState,
+        arrival: document.querySelector('[data-day-night]')?.getAttribute('data-toggle-arrival') ?? null,
+        hasToggle: !!window.__toggle,
+        hasLook: !!window.__look,
+        resources: timing.getEntriesByType('resource').filter((e) => code.test(e.name)).map((e) => e.toJSON()),
+        clockNow: Date.now(),
+        idle: window.__dnIdle ?? null,
+      };
+    }, CODE.source), 5000, () => 'the page did not answer the diagnostic read')
+      .catch((e) => ({ diagnosticError: e.message }));
+    assert.fail(`${error.message}; ${JSON.stringify({
+      ...snapshot, asked: gate.asked, scripts: scripts.slice(-20), failedScripts, errors,
+    })}`);
+  }
+  return { page, errors };
+}
+const lookOf = (page) => page.evaluate(() => document.documentElement.getAttribute('data-look'));
+/** After the code is let through, until mount() has run (polled; up to 40 frames of the clock if it waits for one). */
+const untilMounted = (page) => until(page, () => !!window.__toggle || !!document.querySelector('[data-day-night] canvas'), {
+  budget: 40 * TICK,
+  message: (r, spent) => `the toggle did not mount within 60 s of real time (and ${spent} ms run on the clock) after its code was let through: ${show(r)}`,
+});
+/** The box round the track, 30 px each way, inside the viewport, for screenshots. */
+async function trackClip(page) {
+  const t = await box(page, '.dn-track');
+  const vp = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  const x = Math.max(0, Math.floor(t.x - 30)), y = Math.max(0, Math.floor(t.y - 30));
+  return { x, y, width: Math.min(vp.w, Math.ceil(t.right + 30)) - x, height: Math.min(vp.h, Math.ceil(t.bottom + 30)) - y };
+}
+/** Pixels of two equal-sized screenshots further apart than `within` levels in any channel, and the worst. */
+function differ(a, b, within = 1) {
+  let off = 0, worst = 0;
+  for (let i = 0; i < a.data.length; i += 4) {
+    let d = 0;
+    for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(a.data[i + c] - b.data[i + c]));
+    if (d > within) off++;
+    worst = Math.max(worst, d);
+  }
+  return { off, worst, n: a.data.length / 4 };
+}
+const HIDE_TOGGLE = '[data-day-night],[data-day-night] *{visibility:hidden!important}';
+
+/**
+ * The arrival of one look in a context of its own clock: hidden and held at the footer, read; Tab pressed; the
+ * code let through; every step of the clock until `__toggle.ready`, read and shot while visible; then live.
+ */
+async function arriveOnce(context, gate, look) {
+  const { page, errors } = await heldAtFooter(context, gate, look);
+  const hidden = await read(page);
+  const clip = await trackClip(page);
+  const hiddenShot = decode(await page.screenshot({ clip }));
+  const style = await page.addStyleTag({ content: HIDE_TOGGLE });
+  const blankShot = decode(await page.screenshot({ clip }));
+  await style.evaluate((n) => n.remove());
+  // Tab from the verse link (the switch is the next stop when it shows), and focus() on the switch itself
+  await page.evaluate(() => document.querySelector('.foot a').focus());
+  await page.keyboard.press('Tab');
+  const focus = await page.evaluate(() => {
+    const sw = document.querySelector('[data-day-night] [role="switch"]');
+    const byTab = document.activeElement === sw;
+    sw.focus();
+    const byScript = document.activeElement === sw;
+    document.activeElement?.blur?.();
+    return { byTab, byScript };
+  });
+  await scrollDown(page);
+  await page.clock.runFor(TICK);
+  const beforeRelease = await read(page);
+  gate.open();
+  await untilMounted(page);
+  const steps = [];
+  for (let i = 0; i < 400; i++) {
+    const r = await read(page);
+    const step = { i, r };
+    if (r.visibility === 'visible') step.img = decode(await page.screenshot({ clip }));
+    steps.push(step);
+    if (r.ready) break;
+    await page.clock.runFor(TICK);
+  }
+  const live = await read(page);
+  const log = await page.evaluate(() => ({ log: window.__dnLog, events: window.__dnEvents }));
+  await page.clock.resume();
+  // the same page never held back, in the same place, for the last frame to match
+  const ref = await context.newPage();
+  await ref.emulateMedia({ colorScheme: look === 'night' ? 'dark' : 'light' });
+  const r2 = await load(context, '/', { page: ref });
+  await atFooter(ref);
+  const refTrack = await box(ref, '.dn-track');
+  const refShot = decode(await ref.screenshot({ clip }));
+  await ref.close();
+  await page.close();
+  return { look, hidden, hiddenShot, blankShot, focus, beforeRelease, steps, live, log, clip, refTrack, refShot, errors: [...errors, ...r2.errors] };
+}
+const VIEWS = [{ width: 1440, height: 900, dpr: 1 }, { width: 390, height: 844, dpr: 3 }];
+const arrivals = new Map(); // `${width}x${height}` -> Promise of { day, night }
+function arrival({ width, height, dpr }) {
+  const key = `${width}x${height}`;
+  if (!arrivals.has(key)) {
+    arrivals.set(key, (async () => {
+      const context = await pw.browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr });
+      try {
+        await context.route('https://challenges.cloudflare.com/**', (r) => r.fulfill({ contentType: 'application/javascript', body: STUB }));
+        await context.addInitScript({ content: SAMPLER });
+        await context.clock.install();
+        const gate = await gateOn(context);
+        const out = {};
+        for (const l of ['day', 'night']) out[l] = await arriveOnce(context, gate, l);
+        return out;
+      } finally {
+        await context.close();
+      }
+    })());
+  }
+  return arrivals.get(key);
+}
+
+for (const v of VIEWS) {
+  const at = `${v.width}x${v.height}`;
+  test(`Hidden until live: ${at}, by day and by night, the code held back: hidden, nothing drawn, never focused, the footer as tall as when live`, { timeout: 600000 }, async () => {
+    const runs = await arrival(v);
     for (const l of ['day', 'night']) {
-      const context = await newContext({ viewport: { width, height } });
-      await withLook(context, l);
-      let open;
-      const gate = new Promise((r) => { open = r; });
-      await context.route(ENTRY, async (r) => { await gate; await r.continue(); });
-      const { page, errors } = await load(context, '/');
-      await toBottom(page);
-      await page.waitForFunction(() => document.querySelector('[data-day-night]'));
-      await frames(page, 4);
+      const a = runs[l];
+      assert.ok(isHidden(a.hidden), `${at} ${l}: held back at the footer before the wait ran out, the toggle should be visibility: hidden (and its knob too); read ${show(a.hidden)}`);
+      assert.ok(isHidden(a.beforeRelease), `${at} ${l}: still held back after Tab and one more frame, the toggle should be hidden; read ${show(a.beforeRelease)}`);
+      const d = differ(a.hiddenShot, a.blankShot, 0);
+      assert.equal(d.off, 0, `${at} ${l}: the box round the track should show the page with nothing of the toggle drawn (the same as with [data-day-night] forced hidden); ${d.off} of ${d.n} pixels differ, the worst by ${d.worst} levels`);
+      assert.equal(a.focus.byTab, false, `${at} ${l}: Tab from the footer's verse link reached the hidden switch`);
+      assert.equal(a.focus.byScript, false, `${at} ${l}: focus() on the hidden switch gave it focus (visibility: hidden takes it out of the focus order)`);
+      assert.ok(a.live.ready && a.live.canvases === 4, `${at} ${l}: after the code was let through the toggle should be live (ready, four canvases); read ${show(a.live)}`);
+      assert.equal(a.hidden.foot, a.live.foot, `${at} ${l}: the footer is ${a.hidden.foot} px tall while the toggle is hidden and ${a.live.foot} px when live`);
+      a.hidden.line.forEach((x, i) => assert.ok(Math.abs(x - a.live.line[i]) < 0.01, `${at} ${l}: the footer's line [x, top in the document, w, h] is ${a.hidden.line} while hidden and ${a.live.line} when live`));
+      assert.deepEqual(a.errors, [], `${at} ${l}: errors in the page`);
+    }
+  });
+
+  test(`It arrives lit: ${at}, by day and by night, released within the wait: never seen without its canvases, nothing moves, the last frame the toggle at rest`, { timeout: 600000 }, async () => {
+    const runs = await arrival(v);
+    for (const l of ['day', 'night']) {
+      const a = runs[l];
+      const seen = a.steps.filter((s) => s.r.visibility === 'visible');
+      assert.ok(a.live.ready, `${at} ${l}: __toggle.ready never became true within ${a.steps.length} frames of the clock after the code arrived; last read ${show(a.live)}`);
+      assert.ok(seen.length >= 1, `${at} ${l}: the toggle was never visible on the way to ready`);
+      // every change the page made to the toggle (a sampler records each, between the frames the test reads)
+      const shown = a.log.log.filter((r) => r.visibility === 'visible');
+      assert.ok(shown.length >= 1, `${at} ${l}: the sampler recorded no visible state (it records on every change of attribute or child inside [data-day-night] and of the root's attributes)`);
+      const plain = shown.filter((r) => r.still || r.canvases !== 4);
+      assert.deepEqual(plain.map((r) => `${r.why} at ${r.t.toFixed(1)} ms: ${show(r)}`).slice(0, 5), [], `${at} ${l}: the toggle was visible without its four canvases or with the CSS still showing (requirement "never seen plain")`);
+      for (const s of seen) {
+        assert.equal(s.r.canvases, 4, `${at} ${l}: frame ${s.i} is visible with ${s.r.canvases} canvases`);
+        assert.equal(s.r.still, false, `${at} ${l}: frame ${s.i} shows the CSS still`);
+      }
+      // the page light stays under the page: neither .dn nor .dn-stage is ever a stacking context while it shows
+      const lifted = shown.filter((r) => r.stacking.dn || r.stacking.stage);
+      assert.deepEqual(lifted.map((r) => `${r.why} at ${r.t.toFixed(1)} ms: opacity ${JSON.stringify(r.opacity)}, stacking ${JSON.stringify(r.stacking)}`).slice(0, 5), [], `${at} ${l}: .dn or .dn-stage became a stacking context while the toggle showed, which lifts .dn-light (z-index -1) above the page; fade the parts inside the stage instead`);
+      // the whole toggle fades as one: the page light and the track at the same opacity in every record
+      const apart = shown.filter((r) => r.opacity.light !== null && Math.abs(r.opacity.light - r.opacity.track) > 0.02);
+      assert.deepEqual(apart.map((r) => `${r.why} at ${r.t.toFixed(1)} ms: ${JSON.stringify(r.opacity)}`).slice(0, 5), [], `${at} ${l}: the page light and the track faded apart (the toggle fades in whole)`);
+      assert.ok(shown[0].opacity.track < 1, `${at} ${l}: the first visible state was already at full opacity (${JSON.stringify(shown[0].opacity)}): it should fade in over 200 ms`);
+      // nothing moves or resizes while it is visible
+      const first = seen[0].r.boxes;
+      for (const s of seen) assert.deepEqual(s.r.boxes, first, `${at} ${l}: the boxes [x, y, w, h] in visible frame ${s.i} differ from the first visible frame's`);
+      assert.deepEqual(a.live.boxes, first, `${at} ${l}: the boxes at ready differ from the first visible frame's`);
+      // the last frame: the toggle at rest, the same pixels as a page that was never held back
+      assert.ok(Math.abs(a.refTrack.x - first.track[0]) < 0.01 && Math.abs(a.refTrack.y - first.track[1]) < 0.01, `${at} ${l}: the page never held back put the track at ${a.refTrack.x},${a.refTrack.y}, the held one at ${first.track}`);
+      const last = seen.at(-1);
+      assert.ok(last.r.ready, `${at} ${l}: the last visible frame read was not at ready`);
+      const d = differ(last.img, a.refShot, 1);
+      assert.equal(d.off, 0, `${at} ${l}: the last frame should equal the live toggle at rest on a page never held back, within 1 level; ${d.off} of ${d.n} pixels differ more, the worst by ${d.worst}`);
+      assert.deepEqual(a.errors, [], `${at} ${l}: errors in the page`);
+    }
+  });
+}
+
+/** The computed style of [data-day-night] and everything inside it but the still's SVG content. */
+function leftBehind() {
+  const el = document.querySelector('[data-day-night]');
+  const still = el.querySelector('.dn-still');
+  const all = [el, ...el.querySelectorAll('*')].filter((n) => !(still && still !== n && still.contains(n)));
+  return all.map((n) => {
+    const s = getComputedStyle(n);
+    const stacking = (s.position !== 'static' && s.zIndex !== 'auto') || s.position === 'fixed' || s.position === 'sticky' || parseFloat(s.opacity) < 1 ||
+      s.transform !== 'none' || s.translate !== 'none' || s.rotate !== 'none' || s.scale !== 'none' || s.perspective !== 'none' ||
+      s.filter !== 'none' || s.backdropFilter !== 'none' || s.mixBlendMode !== 'normal' || s.isolation === 'isolate' ||
+      s.willChange !== 'auto' || /paint|layout|strict|content/.test(s.contain) || s.clipPath !== 'none' || s.maskImage !== 'none';
+    const cls = typeof n.className === 'string' ? n.className : n.className.baseVal;
+    return {
+      name: `${n.tagName.toLowerCase()}${cls ? '.' + cls.trim().split(/\s+/).join('.') : ''}`,
+      opacity: s.opacity, filter: s.filter, willChange: s.willChange,
+      anims: n.getAnimations().length,
+      inline: [...n.style].filter((p) => /^(opacity|transition|animation|will-change|filter|visibility)/.test(p)),
+      stacking, display: s.display,
+    };
+  });
+}
+// The stacking contexts the toggle had before this requirement: the page light (z-index -1), the rims (2), the
+// cells and the still (3), and the glass (backdrop-filter).
+const STACKING_BEFORE = ['dn-light', 'dn-rim', 'dn-cells', 'dn-still', 'dn-face'];
+
+test('The fade leaves nothing behind: by day and by night, ready and faded in, no opacity, transition, animation, filter or will-change left, no new stacking context', async () => {
+  for (const l of ['day', 'night']) {
+    const page = await homeAt(l);
+    const all = await page.evaluate(leftBehind);
+    assert.ok(all.length >= 8, `${l}: ${all.length} elements read`);
+    for (const e of all) {
+      assert.equal(e.opacity, '1', `${l}: ${e.name} has opacity ${e.opacity}`);
+      assert.equal(e.filter, 'none', `${l}: ${e.name} has filter ${e.filter}`);
+      assert.equal(e.willChange, 'auto', `${l}: ${e.name} has will-change ${e.willChange}`);
+      assert.equal(e.anims, 0, `${l}: ${e.name} has ${e.anims} transition(s) or animation(s) running`);
+      assert.deepEqual(e.inline, [], `${l}: ${e.name} keeps inline ${e.inline.join(', ')} after the fade`);
+      if (e.stacking) assert.ok(STACKING_BEFORE.some((c) => e.name.split('.').includes(c)), `${l}: ${e.name} is a stacking context; only ${STACKING_BEFORE.join(', ')} were before this requirement`);
+    }
+    const still = all.find((e) => e.name.split('.').includes('dn-still'));
+    assert.ok(!still || still.display === 'none', `${l}: the CSS still is displayed (${still?.display}) under the live toggle`);
+  }
+});
+
+test('Late, so the still: 1440x900 by day, the code held back past the wait: hidden at 1.4 s, the still at 1.5 s, a click flips at once, the code mounts over it', async () => {
+  const context = await newContext({ colorScheme: 'light' });
+  await context.clock.install();
+  const gate = await gateOn(context);
+  const { page, errors } = await heldAtFooter(context, gate, 'day');
+  await page.clock.runFor(WAIT - 200); // 1.4 s since the footer came near (100 ms already run)
+  const early = await read(page);
+  assert.ok(isHidden(early), `1.4 s after the footer came near, the code still held: the toggle should still be hidden; read ${show(early)}`);
+  await page.clock.runFor(200);
+  const late = await read(page);
+  assert.ok(isStill(late), `1.6 s after the footer came near, the code still held: the CSS still should show (visible, no canvas, .dn-still displayed); read ${show(late)}`);
+  const c = await knobCentre(page);
+  assert.equal(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.dn-knob'), c), true, 'the knob is under the pointer');
+  await page.mouse.click(c.x, c.y); // no actionability wait: it waits on page frames, held by the paused clock
+  let f = await facts(page);
+  assert.deepEqual([f.look, f.checked, f.stored], ['night', 'true', 'night'], 'the click on the still turns the look to night at once, checked, and stores it');
+  gate.open();
+  await page.clock.resume();
+  await within(ready(page), READY_MS, () => '__toggle.ready not true after the code was let through over the still');
+  const r = await read(page);
+  assert.equal(r.canvases, 4, `the canvases in place: ${show(r)}`);
+  assert.equal(r.still, false, `the still gone once ready: ${show(r)}`);
+  f = await facts(page);
+  assert.deepEqual([f.look, f.checked, f.state.theme], ['night', 'true', 'night'], 'still night once mounted, the switch checked, the toggle at rest in night');
+  assert.deepEqual(errors, []);
+});
+
+test('Failed, so the still: 1440x900, the code\'s request aborted: hidden while it is pending, the still as soon as it fails, the clock not run on', async () => {
+  const context = await newContext({ colorScheme: 'light' });
+  await context.clock.install();
+  const gate = await gateOn(context);
+  const { page, errors } = await heldAtFooter(context, gate, 'day', 'abort');
+  const pending = await read(page);
+  assert.ok(isHidden(pending), `the request pending (100 ms run on the clock since the footer came near): the toggle should be hidden; read ${show(pending)}`);
+  const failed = new Promise((r) => page.on('requestfailed', (q) => { if (ENTRY.test(q.url())) r(); }));
+  gate.open();
+  await within(failed, 30000, () => 'the aborted request never failed');
+  // the clock stays paused: only the failure can show the still
+  const r = await until(page, () => getComputedStyle(document.querySelector('[data-day-night]')).visibility === 'visible', {
+    timeout: 5000, message: (r) => `5 s of real time after the code's request failed, the clock paused, the still was not shown: ${show(r)}`,
+  }).then(() => read(page));
+  assert.ok(isStill(r), `after the failure the CSS still shows (visible, no canvas, .dn-still displayed): ${show(r)}`);
+  // the browser's own line for the request the test aborted is not the site's
+  assert.deepEqual(errors.filter((e) => !/Failed to load resource/.test(e)), []);
+});
+
+test('Still, it arrives at once: reduced motion, the code held back and released: whole in the first frame it shows, no transition or animation', async () => {
+  const context = await newContext({ reducedMotion: 'reduce', colorScheme: 'light' });
+  await context.addInitScript({ content: SAMPLER });
+  await context.clock.install();
+  const gate = await gateOn(context);
+  const { page, errors } = await heldAtFooter(context, gate, 'day');
+  const held = await read(page);
+  assert.ok(isHidden(held), `reduced motion, held back within the wait: hidden; read ${show(held)}`);
+  gate.open();
+  await untilMounted(page);
+  await until(page, () => window.__toggle?.ready === true, { budget: 40 * TICK, message: (r, spent) => `not ready (${spent} ms run on the clock): ${show(r)}` });
+  const { log, events } = await page.evaluate(() => ({ log: window.__dnLog, events: window.__dnEvents }));
+  const first = log.find((r) => r.visibility === 'visible');
+  assert.ok(first, 'the toggle became visible');
+  assert.equal(first.canvases, 4, `the first visible state has ${first.canvases} canvases: ${show(first)}`);
+  assert.equal(first.still, false, `the first visible state shows the CSS still: ${show(first)}`);
+  assert.deepEqual(first.opacity, { light: 1, track: 1 }, `the first visible state is not at full opacity: ${JSON.stringify(first.opacity)}`);
+  assert.deepEqual(events, [], 'CSS transitions or animations started inside the toggle');
+  const animated = log.filter((r) => r.anims?.length);
+  assert.deepEqual(animated.map((r) => r.anims).slice(0, 3), [], 'animations were running inside the toggle (getAnimations)');
+  assert.deepEqual(errors, []);
+});
+
+for (const input of ['mouse', 'Space']) {
+  test(`Late handover: a ${input} press begun on the still flips once when released after import`, async () => {
+    const context = await newContext({ colorScheme: 'light' });
+    await context.clock.install();
+    const gate = await gateOn(context);
+    const { page, errors } = await heldAtFooter(context, gate, 'day');
+    await page.clock.runFor(WAIT);
+    assert.ok(isStill(await read(page)), 'the still shows before the press');
+    await page.evaluate(() => {
+      window.__switchLooks = [];
+      document.addEventListener('lookchange', ({ detail }) => {
+        if (detail.source === 'switch') window.__switchLooks.push(detail.look);
+      });
+    });
+    if (input === 'mouse') {
+      const { x, y } = await knobCentre(page);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+    } else {
+      await page.evaluate(() => document.querySelector('.dn-knob').focus());
+      await page.keyboard.down(input);
+    }
+
+    gate.open();
+    // Join the site's already pending import of this URL to wait for module evaluation.
+    await within(page.evaluate((url) => import(url).then(() => true), gate.asked.at(-1)), READY_MS,
+      () => 'the drawing module did not finish importing');
+    await page.clock.runFor(TICK);
+    assert.ok(isStill(await read(page)), 'the still owns the press even after the code has arrived');
+    if (input === 'mouse') await page.mouse.up();
+    else await page.keyboard.up(input);
+
+    const afterPress = await facts(page);
+    assert.deepEqual([afterPress.look, afterPress.checked, afterPress.stored], ['night', 'true', 'night']);
+    assert.deepEqual(await page.evaluate(() => window.__switchLooks), ['night']);
+    await page.clock.runFor(TICK);
+    await untilMounted(page);
+    const mounted = await facts(page);
+    assert.deepEqual([mounted.look, mounted.checked, mounted.stored, mounted.state.theme, mounted.state.mode],
+      ['night', 'true', 'night', 'night', 'rest']);
+    const crossing = await read(page);
+    assert.ok(crossing.still && crossing.knobVisibility === 'visible' && !crossing.ready,
+      `the switch stays visible through the still's cross-fade: ${show(crossing)}`);
+
+    const { x, y } = await knobCentre(page);
+    await page.mouse.click(x, y);
+    await page.clock.resume();
+    await rest(page);
+    await within(ready(page), READY_MS, () => 'the toggle did not finish the cross-fade');
+    const afterClick = await facts(page);
+    assert.deepEqual([afterClick.look, afterClick.checked, afterClick.stored], ['day', 'false', 'day']);
+    assert.deepEqual(await page.evaluate(() => window.__switchLooks), ['night', 'day']);
+    assert.deepEqual(errors, []);
+  });
+}
+
+test('Off-screen arrival: the stage is about one viewport below the screen at mount, ready without an arrival frame', async () => {
+  const context = await newContext({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await context.clock.install();
+  const gate = await gateOn(context);
+  const { page, errors } = await heldAtFooter(context, gate, 'day');
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-day-night]');
+    window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 1.95 * innerHeight);
+  });
+  gate.open();
+  await untilMounted(page);
+  const stage = await box(page, '.dn-stage');
+  const height = await page.evaluate(() => innerHeight);
+  assert.ok(stage.y >= 1.9 * height && stage.y < 2 * height, `the stage is just within one viewport below the screen: ${stage.y}`);
+  const r = await read(page);
+  assert.ok(r.ready && r.visibility === 'visible', `ready at mount: ${show(r)}`);
+  assert.deepEqual(r.opacity, { light: 1, track: 1 });
+  assert.equal(await page.evaluate(() => window.__toggle.arrivalFrames), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('On-screen arrival: hidden at zero opacity, fading on screen, ready on the first frame off screen', async () => {
+  const context = await newContext({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await context.clock.install();
+  const gate = await gateOn(context);
+  const { page, errors } = await heldAtFooter(context, gate, 'day');
+  gate.open();
+  await until(page, () => !!window.__toggle, {
+    message: (r) => `the toggle did not mount with its clock paused: ${show(r)}`,
+  });
+  const stage = await box(page, '.dn-stage');
+  const height = await page.evaluate(() => innerHeight);
+  assert.ok(stage.y < height && stage.bottom > 0, 'some of the stage is on screen at mount');
+  const initial = await read(page);
+  assert.ok(isHidden(initial) && !initial.ready && initial.canvases === 4, `at zero opacity: ${show(initial)}`);
+  assert.deepEqual(initial.opacity, { light: 0, track: 0 });
+
+  await page.clock.runFor(2 * TICK);
+  const fading = await read(page);
+  assert.ok(!fading.ready && fading.visibility === 'visible' && fading.opacity.track > 0 && fading.opacity.track < 1,
+    `the visible toggle is still fading: ${show(fading)}`);
+  const requested = await page.evaluate(() => window.__toggle.arrivalFrames);
+  assert.ok(requested > 0, 'the on-screen fade requested frames');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  assert.ok((await box(page, '.dn-stage')).y >= height, 'the stage has scrolled off screen');
+  await page.clock.runFor(TICK);
+  const done = await read(page);
+  assert.ok(done.ready, `ready on the first frame off screen: ${show(done)}`);
+  assert.deepEqual(done.opacity, { light: 1, track: 1 });
+  assert.equal(await page.evaluate(() => window.__toggle.arrivalFrames), requested, 'no more arrival frames requested');
+  assert.deepEqual(errors, []);
+});
+
+// Reworded on 17 December 2026 (the code held back until the still is shown, the wait run out on the test's
+// clock): before, the still showed from the first paint, so the code was simply held.
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  test(`Mounting moves nothing: ${width}x${height}, by day and by night, the knob, the track and the footer as the CSS still drew them`, { timeout: 300000 }, async () => {
+    const context = await newContext({ viewport: { width, height } });
+    await context.clock.install();
+    const gate = await gateOn(context);
+    for (const l of ['day', 'night']) {
+      const { page, errors } = await heldAtFooter(context, gate, l);
+      await page.clock.runFor(WAIT);
       const measure = () => page.evaluate(() => {
         const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return [b.x, b.y + scrollY, b.width, b.height]; };
         return { knob: r('.dn-knob'), track: r('.dn-track'), foot: document.querySelector('footer.foot').getBoundingClientRect().height };
       });
+      const s = await read(page);
+      assert.ok(isStill(s), `${l}: the wait run out with the code held, the CSS still should show; read ${show(s)}`);
       const a = await measure();
-      assert.equal(await page.evaluate(() => window.__toggle?.ready ?? null), null, `${l}: held back`);
-      open();
-      await ready(page);
+      gate.open();
+      await page.clock.resume();
+      await within(ready(page), READY_MS, () => `${l}: __toggle.ready not true after the code was let through`);
       const b = await measure();
       for (const part of ['knob', 'track']) a[part].forEach((v, i) => assert.ok(Math.abs(v - b[part][i]) < 1, `${l} ${part}[${i}]: ${v} then ${b[part][i]}`));
       assert.equal(b.foot, a.foot, `${l}: the footer's height`);
       assert.deepEqual(errors, []);
-      await context.close();
+      await page.close();
     }
   });
 }
@@ -773,22 +1346,46 @@ test('Reduced motion switched on mid-flight: at rest in night within the next fr
 // =====================================================================================================
 // Loading
 
+// Reworded on 17 December 2026: the code is requested after `load` at the next idle moment (before, when the
+// footer came near); mounting still waits for the footer.
 for (const [width, height] of [[1440, 900], [390, 844]]) {
-  test(`Not at first load: the homepage at ${width}x${height}, at the top through load and 60 frames; requested once when the footer comes near`, async () => {
+  test(`Not at first load: the homepage at ${width}x${height}, requested once after load while at the top, mounted only when the footer comes near`, async () => {
     const context = await newContext({ viewport: { width, height } });
+    await context.addInitScript(countContexts);
     const page = await context.newPage();
     const asked = [];
     page.on('request', (r) => { if (ENTRY.test(r.url())) asked.push(r.url()); });
-    const all = [];
-    page.on('request', (r) => { if (CODE.test(r.url())) all.push(r.url()); });
+    const arrived = new Promise((r) => page.on('requestfinished', (q) => { if (ENTRY.test(q.url())) r(); }));
+    // the served HTML names the toggle's code nowhere: no modulepreload, no script
+    const html = await (await fetch(BASE + '/')).text();
+    // (as a URL in markup: an href or src, a modulepreload, an import in an inline script; the dev server's inlined CSS
+    // names the file in a comment, which is not a reference)
+    const named = [
+      ...(html.match(/<(link|script)\b[^>]*(day-night\/toggle\/|\/_astro\/toggle\.)[^>]*>/g) ?? []),
+      ...(html.match(/import\s*\(?\s*["'][^"']*(day-night\/toggle\/|\/_astro\/toggle\.)[^"']*["']/g) ?? []),
+    ];
+    assert.deepEqual(named, [], 'the served HTML names the toggle\'s code');
     const { errors } = await load(context, '/', { page });
+    await within(arrived, 30000, () => `the toggle's code was not requested (or did not arrive) within 30 s after load with the page left at the top; requests for it: ${JSON.stringify(asked)}`);
     await frames(page, 60);
-    assert.deepEqual(all, [], 'no request names the toggle\'s code before the scroll');
-    assert.equal(await page.evaluate(() => typeof window.__toggle), 'undefined');
+    // every request for the code, from the page's resource timing: none started before load began
+    const timing = await page.evaluate((src) => {
+      const re = new RegExp(src);
+      const nav = performance.getEntriesByType('navigation')[0];
+      return { load: nav.loadEventStart, code: performance.getEntriesByType('resource').filter((e) => re.test(e.name)).map((e) => ({ name: e.name, start: e.startTime })) };
+    }, CODE.source);
+    assert.ok(timing.code.length >= 1, 'the code\'s request is in the page\'s resource timing');
+    for (const e of timing.code) assert.ok(e.start >= timing.load, `${e.name} was requested at ${e.start.toFixed(1)} ms, before load began at ${timing.load.toFixed(1)} ms`);
+    const top = await page.evaluate(() => ({ canvases: document.querySelectorAll('footer canvas').length, ready: window.__toggle?.ready ?? null, gl: window.__glLive(), y: scrollY }));
+    assert.equal(top.y, 0, 'the page stayed at the top');
+    assert.equal(asked.length, 1, `at the top the code was requested exactly once: ${asked.join(', ')}`);
+    assert.equal(top.canvases, 0, `at the top the footer holds ${top.canvases} canvas(es): importing the code must make none, only mount() does`);
+    assert.notEqual(top.ready, true, 'at the top __toggle.ready is true: the toggle mounted before the footer came near');
+    assert.equal(top.gl, 1, `at the top ${top.gl} live WebGL contexts (the panes' alone expected): importing the code must make none`);
     // the footer within one viewport height of the screen
     await page.evaluate(() => { const f = document.querySelector('footer.foot'); window.scrollTo(0, f.getBoundingClientRect().top + scrollY - 1.8 * innerHeight); });
     await ready(page);
-    assert.equal(asked.length, 1, `the code requested once: ${asked.join(', ')}`);
+    assert.equal(asked.length, 1, `the code requested once in all, no further request at mount: ${asked.join(', ')}`);
     assert.deepEqual(errors, []);
   });
 }
