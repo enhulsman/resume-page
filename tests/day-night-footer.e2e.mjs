@@ -91,17 +91,37 @@ const facts = (page) => page.evaluate(() => ({
 const box = (page, sel) => page.$eval(sel, (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; });
 const knobCentre = async (page) => { const b = await box(page, '.dn-knob'); return { x: Math.round(b.x + b.w / 2), y: Math.round(b.y + b.h / 2) }; };
 const rest = (page) => page.waitForFunction(() => window.__toggle.state().mode === 'rest', null, { timeout: 20000 });
-/** Step the hand-driven clock to rest in 2 ms steps; per step the colour progress, the look, the switch and the store. */
-const stepToRest = (page) => page.evaluate(() => {
+/** Drive the clock in the page, giving the browser a frame after every eight steps. */
+async function stepToggle({ ms, sampleLook = false }) {
+  const toggle = window.__toggle;
+  const untilRest = ms === undefined;
+  let { sim } = toggle.state();
+  const end = sim + (ms ?? 0);
   const out = [];
-  for (let i = 0; i < 2500; i++) {
-    const [p] = window.__toggle.step(2, 2);
-    out.push({ k: p.k, mode: p.mode, look: document.documentElement.getAttribute('data-look'), checked: document.querySelector('[data-day-night] [role="switch"]').getAttribute('aria-checked'), stored: localStorage.getItem('look') });
-    if (p.mode === 'rest') return out;
+  // Match step(ms, 2)'s end check and final partial step.
+  for (let i = 0; untilRest ? i < 2500 : sim < end - 1e-9; i++) {
+    const [p] = toggle.step(untilRest ? 2 : Math.min(2, end - sim), 2);
+    sim = p.sim;
+    if (sampleLook) {
+      const look = document.documentElement.getAttribute('data-look');
+      const stored = localStorage.getItem('look');
+      if (untilRest) {
+        const checked = document.querySelector('[data-day-night] [role="switch"]').getAttribute('aria-checked');
+        out.push({ k: p.k, mode: p.mode, look, checked, stored });
+      } else {
+        out.push({ ...p, look, stored });
+      }
+    } else {
+      out.push(p);
+    }
+    if ((i + 1) % 8 === 0) await new Promise(requestAnimationFrame);
+    if (untilRest && p.mode === 'rest') return out;
   }
-  throw new Error('not at rest after 5 s');
-});
-const stepBy = (page, ms) => page.evaluate((ms) => window.__toggle.step(ms, 2).map((p) => ({ ...p, look: document.documentElement.getAttribute('data-look'), stored: localStorage.getItem('look') })), ms);
+  if (untilRest) throw new Error('not at rest after 5 s');
+  return out;
+}
+const stepToRest = (page) => page.evaluate(stepToggle, { sampleLook: true });
+const stepBy = (page, ms) => page.evaluate(stepToggle, { ms, sampleLook: true });
 const decode = (buf) => PNG.sync.read(buf);
 const dataUrl = (s) => Buffer.from(s.slice(s.indexOf(',') + 1), 'base64');
 const at = (img, x, y) => { const i = (y * img.width + x) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2], img.data[i + 3]]; };
@@ -934,14 +954,8 @@ test('The same motion: five gestures from day and from night give the study\'s s
         if (op === 'down') await page.mouse.down();
         else if (op === 'up') await page.mouse.up();
         else if (op === 'move') await page.mouse.move(cx + arg, cy);
-        else if (op === 'step') keep(await page.evaluate((ms) => window.__toggle.step(ms, 2), arg));
-        else if (op === 'rest') {
-          keep(await page.evaluate(() => {
-            const out = [];
-            for (let i = 0; i < 2500; i++) { const [p] = window.__toggle.step(2, 2); out.push(p); if (p.mode === 'rest') return out; }
-            throw new Error('not at rest after 5 s');
-          }));
-        }
+        else if (op === 'step') keep(await page.evaluate(stepToggle, { ms: arg }));
+        else if (op === 'rest') keep(await page.evaluate(stepToggle, {}));
       }
       const at = `${name} from ${from}`;
       assert.equal(samples.length, rec.samples.length, `${at}: as many samples`);
