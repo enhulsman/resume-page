@@ -95,3 +95,15 @@ test('Nothing of the plate on the built site: no page in dist/ contains plate-st
   });
   assert.deepEqual(hits, []);
 });
+
+// Ezra, 17 December 2026: "the red hover effect on the titles is still there from the previous
+// Overzicht theme". On stone a link keeps its ink when hovered; text links show a thin underline
+// (the rules in stone.css), cards and the bar have their own light.
+test('No red hover: no stylesheet turns a hovered link red', () => {
+  for (const file of ['src/styles/overzicht.css', 'src/styles/stone.css', 'src/styles/day-night.css']) {
+    const css = read(file).replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, selector, body] of css.matchAll(/([^{}]*:hover[^{}]*)\{([^{}]*)\}/g)) {
+      assert.doesNotMatch(body, /(?:^|[;\s])color:\s*var\(--red\)/, `${file}: ${selector.trim()}`);
+    }
+  }
+});
