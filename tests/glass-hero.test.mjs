@@ -4,7 +4,7 @@
 //   node --test tests/glass-hero.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { glassCards, benched } from '../src/config/glass.ts';
+import { glassCards, benched, lightSet } from '../src/config/glass.ts';
 import { details, annaLead } from '../src/config/home.ts';
 import { cardState, pixelAt, glassAt, PERIOD, REF, toRef } from '../src/scripts/glass/model.js';
 
@@ -258,6 +258,86 @@ test('each card\'s light amount over the loop: 40 samples from 0 (dimmest) to 1 
   // too few or no samples: the card shows its full rest
   assert.equal(A.amountAt([], 2), 1);
   assert.equal(A.amountAt(null, 2), 1);
+});
+
+// ---- by night (openspec day-night, design decision 6; stone-homepage "By night the name is
+// stone-grey and lit by the lamps") ----
+
+test('by night each card\'s light amount comes from its night set: loopAmounts(card, \'night\')', () => {
+  for (const c of glassCards) {
+    const night = A.loopAmounts(c, 'night');
+    assert.equal(night.length, 40, c.id);
+    assert.ok(night.every((v) => v >= 0 && v <= 1), `${c.id} in 0..1`);
+    assert.ok(Math.max(...night) === 1, `${c.id} reaches its brightest by night`);
+    // the night set's ground, tune, wash and distance, the day's shape: the same as a card whose
+    // day values are its night set
+    const s = lightSet(c, 'night');
+    const asDay = { ...c, base: s.base, tune: s.tune, wash: s.wash, distance: s.distance, night: undefined };
+    assert.deepEqual(night, A.loopAmounts(asDay), `${c.id}: from the night set`);
+    // the day's amounts did not move
+    assert.deepEqual(A.loopAmounts(c, 'day'), A.loopAmounts(c), `${c.id}: day is the default`);
+    assert.deepEqual(A.loopAmounts(c, 40), A.loopAmounts(c, 'day', 40), `${c.id}: numeric sample count`);
+    assert.equal(A.loopAmounts(c, 'day', 20).length, 20, 'the sample count still comes last');
+  }
+  assert.throws(() => A.loopAmounts({ ...glassCards[0], night: undefined }, 'night'), /night/, 'a light without a night set has no night amounts');
+});
+
+test('equal light gets at least 1.25 times the strength by night, capped at full', () => {
+  assert.equal(A.NIGHT_GAIN, 1.7, 'the gain for the approved night light');
+  assert.ok(A.NIGHT_GAIN >= 1.25, `NIGHT_GAIN ${A.NIGHT_GAIN}`);
+  assert.equal(A.lookGain('day'), 1);
+  assert.equal(A.lookGain('night'), A.NIGHT_GAIN);
+  // the strength one card's layer has (spillA), at the peak and at rest over the whole loop, on a desktop
+  assert.equal(A.spillA(1, 1, 1, 'day'), A.SPILL_A, 'by day the peak is SPILL_A, as before');
+  assert.ok(Math.abs(A.spillA(A.restLevel(1), 1, 1, 'day') - A.SPILL_A * A.REST) < 1e-12, 'by day the rest is REST of it');
+  for (const gain of [1, A.PHONE_GAIN]) {
+    for (const seen of [0, 0.25, 0.5, 0.75, 1]) {
+      for (const k of [0, A.restLevel(0), A.restLevel(1), 0.7, 1]) {
+        const day = A.spillA(k, seen, gain, 'day');
+        const night = A.spillA(k, seen, gain, 'night');
+        if (day > 1 / A.NIGHT_GAIN) assert.equal(night, 1, 'the night layer caps at full strength');
+        else assert.ok(night >= 1.25 * day && night <= 1, `k=${k}, seen=${seen}, gain=${gain}: ${night} vs ${day}`);
+      }
+    }
+  }
+  // a phone keeps its extra gain: by night too, the phone's layer is the stronger, up to full
+  assert.ok(A.spillA(0.3, 1, A.PHONE_GAIN, 'night') > A.spillA(0.3, 1, 1, 'night'));
+  assert.equal(A.spillA(1, 1, A.PHONE_GAIN, 'night'), 1);
+  // only the part of a card in view throws light, by night as by day
+  assert.equal(A.spillA(1, 0, 1, 'night'), 0);
+});
+
+test('at the 2.4 s desktop still, each night rest layer is at least 1.25 times its day strength', () => {
+  for (const c of glassCards) {
+    const strength = (look) => {
+      const amounts = A.loopAmounts(c, look).map((v) => +v.toFixed(2)); // Hero.astro's data-amount samples
+      return A.spillA(A.spillK(A.T, A.amountAt(amounts, 2.4)), 1, 1, look);
+    };
+    const day = strength('day'), night = strength('night');
+    assert.ok(night >= 1.25 * day, `${c.id}: night ${night.toFixed(3)} vs day ${day.toFixed(3)}`);
+  }
+});
+
+test('the night mouse uses the strongest 0.05 step with at least 4.55:1 in the single-card estimate', async () => {
+  const { contrast } = await import('./lib/contrast.mjs');
+  assert.equal(A.hoverA('day'), A.HOVER_A, 'by day as before');
+  const over = (under, c, a) => under.map((v, j) => v * (1 - a) + c[j] * a);
+  const GREY = [201, 194, 182], NIGHT = [29, 27, 25];
+  const maxRest = A.spillA(A.restLevel(1), 1, A.PHONE_GAIN, 'night');
+  const worst = (mouse) => Math.min(...glassCards.map((c) => contrast(over(over(GREY, c.spill, 0.62 * maxRest), c.spill, mouse), NIGHT)));
+  const mouse = Array.from({ length: 10 }, (_, i) => (10 - i) / 20).find((a) => worst(a) >= 4.55);
+  assert.equal(A.hoverA('night'), mouse);
+  assert.equal(worst(mouse).toFixed(2), '4.60');
+  assert.equal(worst(mouse + 0.05).toFixed(2), '4.52');
+});
+
+test('the hero carries the night: Hero.astro prints the night amounts and sets the name in --name-ink', () => {
+  const hero = readFileSync(new URL('../src/components/stone/Hero.astro', import.meta.url), 'utf8');
+  assert.match(hero, /"data-amount-night": loopAmounts\(c, "night"\)/, 'each card\'s night light over the loop, at build time');
+  assert.match(hero, /\.hero-name \{[^}]*color: var\(--name-ink\)/, 'the name in its own ink');
+  assert.doesNotMatch(hero, /\.hero-name \{[^}]*color: var\(--stone-ink\)/, 'not the page\'s ink');
+  assert.doesNotMatch(hero, /min-width:\s*761px/, 'night shadows also cover fractional widths above 760 px');
+  assert.equal([...hero.matchAll(/\(width > 760px\)/g)].length, 2, 'both night shadow rules cover the desktop range');
 });
 
 test('a soft light: six stops from its strength to nothing, no edge', () => {
