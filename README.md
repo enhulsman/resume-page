@@ -8,7 +8,7 @@
 
 [![Astro](https://img.shields.io/badge/Astro-7-ff5d01?logo=astro&logoColor=white)](https://astro.build) [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178c6?logo=typescript&logoColor=white)](https://typescriptlang.org) [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-f38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com)
 
-*Stone, ink and glass · Archivo · One WebGL shader · A real shell in the page*
+*Stone, ink and glass · Archivo · WebGL glass and a pixel toggle · A real shell in the page*
 
 [Live site](https://hulsman.dev) · [Résumé](https://hulsman.dev/resume) · [Projects](https://hulsman.dev/projects)
 
@@ -23,11 +23,11 @@ My personal site: what I build (ANNA, Henk, the homelab and a few side projects)
 | Layer | Tool |
 | --- | --- |
 | Framework | [Astro](https://astro.build) 7, static output, no client framework |
-| Styling | One stylesheet, `src/styles/stone.css`, with the design tokens as CSS custom properties |
+| Styling | Day and night design tokens and page styles in `src/styles/stone.css`, shared chrome in `src/styles/overzicht.css`, and the footer toggle in `src/styles/day-night.css` |
 | Glass | `src/scripts/glass/`: one WebGL shader that draws the ribbed and frosted panes and the soft lights behind them |
 | Content | MDX with auto-discovery for project pages and blog posts |
 | Deployment | Cloudflare Workers (static assets, plus the contact form via Resend) |
-| Fonts | Archivo variable; the system monospace for code and the terminal |
+| Fonts | Archivo variable, B612 Mono for the terminal, and system monospace for article code |
 
 ## Getting started
 
@@ -52,6 +52,7 @@ npx wrangler dev   # Runs the Cloudflare Worker locally
 * **MDX project pages and posts** with auto-discovery and frontmatter-driven routing
 * **Contact form** on Cloudflare Workers + Resend, with Turnstile and a honeypot
 * **Print-ready résumé**: `/resume` prints clean; `scripts/generate-pdf.js` makes the PDF in CI
+* **Day and night**: a pixel toggle in the footer switches the whole site. Toggle design by [@kaolti](https://www.threads.com/@kaolti/post/Dfc8MwfgnRD); rebuilt from scratch here.
 * **Reduced motion respected**: with it on, or on a device too slow for the glass, every pane holds still and every conversation shows finished
 
 ## Project structure
@@ -62,16 +63,22 @@ src/
 ├── components/overzicht/  # The bar, the footer and the terminal (named after the previous design)
 ├── components/diagrams/   # Diagrams on the project pages
 ├── scripts/glass/         # The WebGL glass, the arrival, the pointer light, the ANNA window, the slow-device guard
+├── scripts/day-night/     # The initial look, the saved choice and the footer toggle
 ├── scripts/               # The interactive terminal (vanilla TS)
-├── config/                # site.ts, resume.ts, home.ts, glass.ts, pages.ts: the copy and the numbers
+├── config/                # site.ts, resume.ts, home.ts, glass.ts, looks.ts, pages.ts: the copy and the numbers
 ├── layouts/               # The page layout, ProjectLayout and BlogLayout for MDX
 ├── pages/                 # Homepage, /projects, /blog, /resume, /contact, rss.xml
 ├── lib/                   # Frontmatter, projects and posts helpers
-├── styles/stone.css       # Tokens, pages, phone layout, print
+├── styles/
+│   ├── stone.css          # Day and night tokens, pages, phone layout, print
+│   ├── overzicht.css      # Shared bar, phone menu, footer, terminal and print
+│   └── day-night.css      # The footer toggle and its layout
 └── worker.ts              # Cloudflare Worker for the contact form (Resend API)
 scripts/
 └── generate-pdf.js        # Playwright-based résumé PDF (CI)
 tests/                     # node:test unit tests and Playwright browser tests (*.e2e.mjs)
+design-brief.md            # The design as built and its evidence manifest
+design-tokens.json         # Schema v2 tokens for day and night
 ```
 
 ## Configuration
@@ -135,7 +142,7 @@ For the dev server the always-passing Turnstile test key is used automatically.
 ## Tests
 
 ```bash
-npm test                                       # unit tests
+npm test                                       # unit tests, including tests/day-night-docs.test.mjs
 npm run build && npx astro preview             # then, in another terminal:
 BASE=http://localhost:4321 npm run test:e2e    # browser tests against the build (~5 min)
 ```

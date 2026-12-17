@@ -191,7 +191,7 @@ comes and goes" or a context count there needs the earlier request.
 - [x] 6b.2 `look.js`: the code imported once after `load` at the next idle moment; mounted when the footer is within one viewport height; the 1.5 s wait from the footer coming near; the still shown on failure or when the wait runs out
 - [x] 6b.3 `day-night.css`, `Foot.astro`, `toggle.js`: hidden with its space kept until the first frame is drawn; the 200 ms fade of the whole toggle with nothing left behind and the page light never above the page; at once under reduced motion; the 120 ms cross-fade kept for code that arrives over a shown still
 - [x] 6b.4 `npm run build`: confirm no page's HTML names the toggle's chunk and report when it is requested
-- [ ] 6b.5 Run all test commands (the coordinator runs the day baseline after the merge)
+- [x] 6b.5 Run all test commands (the coordinator runs the day baseline after the merge). Run after the merge on 17 December 2026 with group 8's (see 8.5).
 
 Built on 17 December 2026: tests by an Opus builder, implementation by Codex Sol 6.2, reviewed by
 Codex Astra 6.3 (approved with five concerns: a click lost in the handover from the still, the fade's
@@ -229,11 +229,11 @@ the look redraw in `src/scripts/glass/panes.js`, and the page-fade comments in
 the related cases in `tests/day-night-footer.e2e.mjs`, `tests/day-night-glass.e2e.mjs`,
 `tests/day-night-look.e2e.mjs` and `tests/day-night-tokens.test.mjs`, and their lists in `package.json`.
 
-- [ ] 8.1 Cover every scenario of “The site turns with the toggle” in the serial browser suite. Check the slide CSS and the removal of the timed fade in unit tests.
-- [ ] 8.2 In `look.js`, blend the page pictures to the knob's position, expose `__look.slide` and end the fade at rest or when the look changes from outside. Instant changes publish `lookchange` with `{ look, source }`.
-- [ ] 8.3 In `stone.css`, keep the toggle live above the blend; in `toggle.js`, take a press on the root at the knob's place as the knob's while the pictures are up, and report the knob's place after a still flip (no WebGL). In `panes.js`, redraw every sized pane once from the new set, including when off screen or held. Printing uses the day set.
-- [ ] 8.4 Hold CSS transitions off during every instant look change. Verify the one-step change under reduced motion and in a browser without view transitions.
-- [ ] 8.5 Run all test commands and the day baseline.
+- [x] 8.1 Cover every scenario of “The site turns with the toggle” in the serial browser suite. Check the slide CSS and the removal of the timed fade in unit tests.
+- [x] 8.2 In `look.js`, blend the page pictures to the knob's position, expose `__look.slide` and end the fade at rest or when the look changes from outside. Instant changes publish `lookchange` with `{ look, source }`.
+- [x] 8.3 In `stone.css`, keep the toggle live above the blend; in `toggle.js`, take a press on the root at the knob's place as the knob's while the pictures are up, and report the knob's place after a still flip (no WebGL). In `panes.js`, redraw every sized pane once from the new set, including when off screen or held. Printing uses the day set.
+- [x] 8.4 Hold CSS transitions off during every instant look change. Verify the one-step change under reduced motion and in a browser without view transitions.
+- [x] 8.5 Run all test commands and the day baseline. Built 17 December 2026 on `454d0ab`: unit 631 of 631; browser still suite 491 pass and 2 fail (a page-load timeout under load that passes alone; a wrong setup in a kept test, fixed and passing), live 33 of 33. Day baseline: four routes unchanged; /projects at 1440x900 is off by up to 3 levels on 204 pixels along the cards' bottom edges since `7e6d37b` (it passes on `581e193`), not visible by eye, left for Ezra's eye in group 10.
 
 ## 9. The whole site, both looks (main checkout, port 4321)
 
@@ -258,11 +258,11 @@ Owns: nothing new; changes Ezra asks for go to the group that owns the file, tes
 
 Owns: `README.md`, `design-brief.md`, `design-tokens.json`, `tests/day-night-docs.test.mjs`.
 
-- [ ] 11.1 Unit tests (`tests/day-night-docs.test.mjs`): day-night "Both credits, word for word" (the README half), "Tokens match the stylesheet", "The brief and the README"
-- [ ] 11.2 `design-tokens.json`: rewritten to the design-brief skill's schema, version 2 (`~/.claude-config/skills/design-brief/references/token-schema.json`; a guard hook blocks reading that file from the shell, so read it with the Read tool), every colour token of both blocks, values taken from `stone.css`
-- [ ] 11.3 `design-brief.md`: rewritten from the site as built (stone, ink, glass, two looks; `stone.css` as the source), ending with "Evidence manifest": the six chosen pictures and the excluded looks B ("Lit windows") and C ("Far lights")
-- [ ] 11.4 `README.md`: the approved line under "Features", verbatim; the "Stack" table's styling row (the three stylesheets, both looks); the project structure and the test section where they name files
-- [ ] 11.5 Run all test commands
+- [x] 11.1 Unit tests (`tests/day-night-docs.test.mjs`): day-night "Both credits, word for word" (the README half), "Tokens match the stylesheet", "The brief and the README"
+- [x] 11.2 `design-tokens.json`: rewritten to the design-brief skill's schema, version 2 (`~/.claude-config/skills/design-brief/references/token-schema.json`; a guard hook blocks reading that file from the shell, so read it with the Read tool), every colour token of both blocks, values taken from `stone.css`
+- [x] 11.3 `design-brief.md`: rewritten from the site as built (stone, ink, glass, two looks; `stone.css` as the source), ending with "Evidence manifest": the six chosen pictures and the excluded looks B ("Lit windows") and C ("Far lights")
+- [x] 11.4 `README.md`: the approved line under "Features", verbatim; the "Stack" table's styling row (the three stylesheets, both looks); the project structure and the test section where they name files
+- [x] 11.5 Run all test commands. Unit 637 of 637 on 17 December 2026; the documents change no page, so the browser run of 8.5 stands. The README's tagline and Fonts row were corrected in Ezra's chosen words the same day.
 
 ## 12. Archive and pull request (main checkout)
 
