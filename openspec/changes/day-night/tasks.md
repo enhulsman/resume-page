@@ -159,15 +159,23 @@ Owns: `src/components/overzicht/Foot.astro`, `src/config/home.ts`, `src/styles/d
 `src/scripts/day-night/toggle/toggle.js`, `src/scripts/day-night/look.js`,
 `src/layouts/OverzichtLayout.astro` (the stylesheet import only),
 `tests/day-night-toggle.test.mjs`, `tests/day-night-footer.e2e.mjs`, `tests/glass-chrome.e2e.mjs`.
+Added while building: `tests/glass-home.e2e.mjs` ("no glass anywhere else" leaves out what lies in
+`footer [data-day-night]`: the toggle is the one agreed exception) and
+`tests/fixtures/toggle/record.mjs` with the four 135 ms composites (each composite is now shot in a
+browser launched for it: Chromium reuses a blurred outline mask within one browser, so those four
+held the rest state's wall line; `--composites` records them alone). "The same toggle, whole"
+likewise shoots each state in a fresh browser, with the page unscrolled and the track where the
+study's stood in the document: the shadow under the track is drawn a few levels differently at
+other places on the page, in the study as on the site.
 
-- [ ] 6.1 Browser tests (`tests/day-night-footer.e2e.mjs`). Placement and switch: day-night "Desktop", "Phone", "The light takes no clicks", "In the HTML" (the switch), "Keyboard and name", "Forced colours", "Before the drawing code arrives", "Mounting moves nothing". The same toggle: "The same motion" (all five gestures), "The same pixels", "The same toggle, whole", "Waking from rest", "Every density" (ratios 1, 1.5, 2, 2.625, 3; one context each). Its ground: "The ground at the stage's edge", "No edge", "No ground of its own". Still: "A still flip", "A drag does not move the knob", "Reduced motion switched on mid-flight". Loading: "Not at first load", "The context comes and goes", "Without an observer", "Nothing drawn at rest", "Without WebGL", the page half of "The harness stayed behind". Choice and look, on an instant turn: "The stored value after a flip", "Flipping back stores day", the flip half of "Storage that throws", "After a flip" (the metas), "A slow drag across the middle and back", "Released short of the middle", "Released past the middle", "Caught mid-flight", "A second click mid-flight", "A change from outside ends a drag". stone-homepage "Stone chrome everywhere" with the footer's switch (`tests/glass-chrome.e2e.mjs`)
-- [ ] 6.2 Unit tests (`tests/day-night-toggle.test.mjs`): day-night "The page light is the study's near glow" (against `pageColorWith`, 1e-6; the fade is 1 within 60 px of the track and 0 at the stage's edge), "The same constants", "One writer"; the module's first three lines equal the approved credit
-- [ ] 6.3 `home.ts`: `footer.switch`, the value Ezra picked (recommended "Dark mode"); `Foot.astro`: the markup of design decision 8, the line first, the switch last
-- [ ] 6.4 `day-night.css`: the footer's two layouts (one row above 760 px; at 760 px and below the toggle on the left gutter with the line under it, 40 px between), the stage 535 by 392 px and transparent, the well, knob and face from the study's `style.css` under the prefix `dn-` and reading no site token but the focus ring's ink, the CSS still for the time before mount, the ink focus ring, the forced-colours outline, hidden without the class `js`
-- [ ] 6.5 `toggle.js` from the study's `main.js`: the credit header verbatim; the constants unchanged; `mount(root, { look, onChoose, onTurn })`, `dispose`; the harness gone; `onChoose` where `main.js` set `aria-checked`; `onTurn` at 76 ms on a timed switch from rest and at each crossing of the colour's midpoint otherwise; rest for every `lookchange` whose source is not `switch`; the loop stopped at rest and woken without a skipped step; the draw key on the stage's place in the document; the three fields through one WebGL canvas with 2D copies; the page light over the site's ground (shader and per-pixel twin); the still state for reduced motion and no WebGL; a fresh size on a change of device pixel ratio; `window.__toggle`. Compare the CSS still with the first canvas frame; if they differ visibly, cross-fade the canvases in over 120 ms
-- [ ] 6.6 `look.js`: the answers to `onChoose` (`setChoice`, stored) and `onTurn` (`setLook`, source `switch`, instant for now); import `toggle.js` when the footer comes within one viewport height and not before `load`, by observer and by the scroll check; hand the switch over at mount; the context released beyond two viewport heights, by the same two means
-- [ ] 6.7 `npm run build`: report the toggle chunk's size, and confirm no page requests it at first load
-- [ ] 6.8 Run all test commands and the day baseline
+- [x] 6.1 Browser tests (`tests/day-night-footer.e2e.mjs`). Placement and switch: day-night "Desktop", "Phone", "The light takes no clicks", "In the HTML" (the switch), "Keyboard and name", "Forced colours", "Before the drawing code arrives", "Mounting moves nothing". The same toggle: "The same motion" (all five gestures), "The same pixels", "The same toggle, whole", "Waking from rest", "Every density" (ratios 1, 1.5, 2, 2.625, 3; one context each). Its ground: "The ground at the stage's edge", "No edge", "No ground of its own". Still: "A still flip", "A drag does not move the knob", "Reduced motion switched on mid-flight". Loading: "Not at first load", "The context comes and goes", "Without an observer", "Nothing drawn at rest", "Without WebGL", the page half of "The harness stayed behind". Choice and look, on an instant turn: "The stored value after a flip", "Flipping back stores day", the flip half of "Storage that throws", "After a flip" (the metas), "A slow drag across the middle and back", "Released short of the middle", "Released past the middle", "Caught mid-flight", "A second click mid-flight", "A change from outside ends a drag". stone-homepage "Stone chrome everywhere" with the footer's switch (`tests/glass-chrome.e2e.mjs`)
+- [x] 6.2 Unit tests (`tests/day-night-toggle.test.mjs`): day-night "The page light is the study's near glow" (against `pageColorWith`, 1e-6; the fade is 1 within 60 px of the track and 0 at the stage's edge), "The same constants", "One writer"; the module's first three lines equal the approved credit
+- [x] 6.3 `home.ts`: `footer.switch`, the value Ezra picked (recommended "Dark mode"); `Foot.astro`: the markup of design decision 8, the line first, the switch last
+- [x] 6.4 `day-night.css`: the footer's two layouts (one row above 760 px; at 760 px and below the toggle on the left gutter with the line under it, 40 px between), the stage 535 by 392 px and transparent, the well, knob and face from the study's `style.css` under the prefix `dn-` and reading no site token but the focus ring's ink, the CSS still for the time before mount, the ink focus ring, the forced-colours outline, hidden without the class `js`
+- [x] 6.5 `toggle.js` from the study's `main.js`: the credit header verbatim; the constants unchanged; `mount(root, { look, onChoose, onTurn })`, `dispose`; the harness gone; `onChoose` where `main.js` set `aria-checked`; `onTurn` at 76 ms on a timed switch from rest and at each crossing of the colour's midpoint otherwise; rest for every `lookchange` whose source is not `switch`; the loop stopped at rest and woken without a skipped step; the draw key on the stage's place in the document; the three fields through one WebGL canvas with 2D copies; the page light over the site's ground (shader and per-pixel twin); the still state for reduced motion and no WebGL; a fresh size on a change of device pixel ratio; `window.__toggle`. Compare the CSS still with the first canvas frame; if they differ visibly, cross-fade the canvases in over 120 ms
+- [x] 6.6 `look.js`: the answers to `onChoose` (`setChoice`, stored) and `onTurn` (`setLook`, source `switch`, instant for now); import `toggle.js` when the footer comes within one viewport height and not before `load`, by observer and by the scroll check; hand the switch over at mount; the context released beyond two viewport heights, by the same two means
+- [x] 6.7 `npm run build`: report the toggle chunk's size, and confirm no page requests it at first load
+- [x] 6.8 Run all test commands and the day baseline
 
 ## 7. The name by night (worktree A, port 4322)
 
@@ -184,13 +192,15 @@ Owns: `src/components/stone/Hero.astro`, `src/scripts/glass/arrival.js`,
 
 Owns: `src/styles/stone.css` (the turning rule only), `src/scripts/day-night/look.js` (the
 `turn` path only), `src/scripts/glass/panes.js` (the cross-over only),
-`tests/day-night-turn.test.mjs`, `tests/day-night-turn.live.e2e.mjs`. It does not touch
-`toggle.js`.
+`tests/day-night-turn.test.mjs`, `tests/day-night-turn.live.e2e.mjs`,
+`tests/day-night-footer.e2e.mjs` (the `todo` on "A still flip: document.getAnimations() is empty
+throughout" only). It does not touch `toggle.js`.
 
 - [ ] 8.1 Tests: day-night "One clock"; a unit test that the turning rule's selector is wrapped in `:where()` and excludes `[data-day-night]` and what is inside it (`tests/day-night-turn.test.mjs`); "A click, on a hand-driven clock", "The toggle is left out of the fade", "The glass turns too", "Too slow to fade" (`tests/day-night-turn.live.e2e.mjs`)
 - [ ] 8.2 `look.js`: `turn: true` adds the class `look-turning` for `--look-turn`; instant under reduced motion and when `__look.slow` is set; each turn's frames counted, more than two dropped (or `__glass.slow`) sets `__look.slow`
 - [ ] 8.3 `stone.css`: the turning rule of design decision 9 (no specificity, the toggle left out, no `opacity`); `panes.js`: panes on screen cross over in the same time, the others drawn once
-- [ ] 8.4 Run all test commands and the day baseline
+- [ ] 8.4 A flip with reduced motion starts no CSS transition at all: the site's reduced-motion rule (`overzicht.css`, 0.01 ms on every property) starts one per colour on the page when the look changes (about 570 on `/`, gone within three frames). Hold transitions off for the change in `look.js` and the turning rule, then remove the `todo` group 6 left in `tests/day-night-footer.e2e.mjs`
+- [ ] 8.5 Run all test commands and the day baseline
 
 ## 9. The whole site, both looks (main checkout, port 4321)
 
