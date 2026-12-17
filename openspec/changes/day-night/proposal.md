@@ -128,7 +128,8 @@ describe the purple-and-gold design abandoned in May.
   for byte, its 309 tests running under `node:test`), without the study's harness, standing on
   the site's ground, behind a real `<button role="switch">` that works before the drawing code
   arrives. Its code loads only when the footer comes near; it holds a WebGL context only then.
-- **The site turns on the toggle's clock**: 76 ms after a flip starts, over 118 ms.
+- **The site fades with the knob** (changed on 17 December 2026; first built as a timed 118 ms
+  fade on the toggle's clock): the knob at 40% of its way, the page 40% turned.
 - **The browser follows**: `color-scheme` and `theme-color` per look. Print is always day.
 - **Credit to @kaolti** at the top of the toggle's module and in the README, in the approved words.
 - **Documents**: `design-brief.md` and `design-tokens.json` (schema v2) rewritten from the site as

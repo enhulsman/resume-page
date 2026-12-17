@@ -29,9 +29,8 @@ builder sees another's half-written files, index or dev server:
 - Gate before group 4: Ezra has said yes to the contrast order (design decision 13) from the
   coordinator's pictures. Given on 16 December 2026, with the night grain at half strength as
   its first step (picture `09`).
-- Ezra's two open decisions (`proposal.md`): the switch's name is needed before 6.3; what the page
-  does in a slow drag before 6.5. Until he answers, group 6 builds his recommended pick and says
-  so in its report.
+- The switch's name was needed before 6.3. Ezra decided on 17 December 2026 that the
+  page follows the knob throughout the drag (design decision 9).
 
 ## Test commands (every group ends with all of them green, in its own checkout)
 
@@ -218,19 +217,23 @@ Owns: `src/components/stone/Hero.astro`, `src/scripts/glass/arrival.js`,
 - [x] 7.3 `Hero.astro`: `--name-ink`, `data-amount-night`, the `::after` kept under reduced motion by night, the cards' shadow in their own light's colour above 760 px
 - [x] 7.4 Run all test commands and the day baseline
 
-## 8. The fade: the site turns with the toggle (worktree B, port 4323)
+## 8. The fade follows the knob
 
-Owns: `src/styles/stone.css` (the turning rule only), `src/scripts/day-night/look.js` (the
-`turn` path only), `src/scripts/glass/panes.js` (the cross-over only),
-`tests/day-night-turn.test.mjs`, `tests/day-night-turn.live.e2e.mjs`,
-`tests/day-night-footer.e2e.mjs` (the `todo` on "A still flip: document.getAnimations() is empty
-throughout" only). It does not touch `toggle.js`.
+The timed fade was built in `581e193`. The slide replaced it in `f5b4dfb`, and the timed path was
+then removed, including the fallback.
 
-- [ ] 8.1 Tests: day-night "One clock"; a unit test that the turning rule's selector is wrapped in `:where()` and excludes `[data-day-night]` and what is inside it (`tests/day-night-turn.test.mjs`); "A click, on a hand-driven clock", "The toggle is left out of the fade", "The glass turns too", "Too slow to fade" (`tests/day-night-turn.live.e2e.mjs`)
-- [ ] 8.2 `look.js`: `turn: true` adds the class `look-turning` for `--look-turn`; instant under reduced motion and when `__look.slow` is set; each turn's frames counted, more than two dropped (or `__glass.slow`) sets `__look.slow`
-- [ ] 8.3 `stone.css`: the turning rule of design decision 9 (no specificity, the toggle left out, no `opacity`); `panes.js`: panes on screen cross over in the same time, the others drawn once
-- [ ] 8.4 A flip with reduced motion starts no CSS transition at all: the site's reduced-motion rule (`overzicht.css`, 0.01 ms on every property) starts one per colour on the page when the look changes (about 570 on `/`, gone within three frames). Hold transitions off for the change in `look.js` and the turning rule, then remove the `todo` group 6 left in `tests/day-night-footer.e2e.mjs`
-- [ ] 8.5 Run all test commands and the day baseline
+Owns the fade and instant change paths in `src/scripts/day-night/look.js` and `src/styles/stone.css`,
+the look redraw in `src/scripts/glass/panes.js`, and the page-fade comments in
+`src/scripts/day-night/toggle/toggle.js`. Test files are
+`tests/day-night-slide.test.mjs`, `tests/day-night-slide.live.e2e.mjs`, `tests/lib/day-night-footer.mjs`,
+the related cases in `tests/day-night-footer.e2e.mjs`, `tests/day-night-glass.e2e.mjs`,
+`tests/day-night-look.e2e.mjs` and `tests/day-night-tokens.test.mjs`, and their lists in `package.json`.
+
+- [ ] 8.1 Cover every scenario of “The site turns with the toggle” in the serial browser suite. Check the slide CSS and the removal of the timed fade in unit tests.
+- [ ] 8.2 In `look.js`, blend the page pictures to the knob's position, expose `__look.slide` and end the fade at rest or when the look changes from outside. Instant changes publish `lookchange` with `{ look, source }`.
+- [ ] 8.3 In `stone.css`, keep the toggle live above the blend; in `toggle.js`, take a press on the root at the knob's place as the knob's while the pictures are up, and report the knob's place after a still flip (no WebGL). In `panes.js`, redraw every sized pane once from the new set, including when off screen or held. Printing uses the day set.
+- [ ] 8.4 Hold CSS transitions off during every instant look change. Verify the one-step change under reduced motion and in a browser without view transitions.
+- [ ] 8.5 Run all test commands and the day baseline.
 
 ## 9. The whole site, both looks (main checkout, port 4321)
 
@@ -238,7 +241,7 @@ Owns: `tests/day-night-glass.e2e.mjs`, `tests/day-night-look.e2e.mjs` (the two s
 
 - [ ] 9.1 Run the full unit and browser suites; every existing contrast scenario passes in both looks. Switch day-night "Two tabs" and glass-material "Panes off screen" from `window.__look` to a real flip of the switch
 - [ ] 9.2 glass-material "Never more than two" in full (homepage and /projects, both widths, scrolling down and back) in `tests/day-night-glass.e2e.mjs`
-- [ ] 9.3 Measure the turn on a long post (`/blog/henk-watchdog`) and on /projects at 390x844 with 4x CPU throttling: the frames dropped in the 118 ms, and whether `__look.slow` was set; report both
+- [ ] 9.3 On `/blog/henk-watchdog` and `/projects` at 390x844 with 4x CPU throttling, measure how long after the knob leaves its end both pictures exist and the frame rate during the blend. Report both measurements only.
 - [ ] 9.4 `node scripts/generate-pdf.js` against the build: the same pages on a white ground as `main`'s PDF
 - [ ] 9.5 Run all test commands and the day baseline
 

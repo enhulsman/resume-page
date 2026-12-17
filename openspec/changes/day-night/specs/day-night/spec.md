@@ -336,57 +336,67 @@ Around the toggle the page SHALL be the site's own ground in both looks (`#EEEAE
 - **THEN** the two agree within 1e-6 at every point before the site's fade toward the stage's edge is applied, and the fade is 1 within 60 px of the track and 0 at the stage's edge
 
 ### Requirement: The site turns with the toggle
-The site and the toggle SHALL change together, on the toggle's own clock. In a timed switch (a click, Enter or Space) the site's colours SHALL start to turn when the toggle's own page colour starts, 76 ms after the switch begins (`TIMING.theme.start`), and take the same 118 ms (`TIMING.theme.dur`) with a sine ease in and out; the ribbed panes on screen SHALL cross over in the same 118 ms. While the knob is held and dragged, the site SHALL turn, over the same 118 ms, each time the toggle's colour passes its midpoint, in whichever direction it passes. The choice SHALL be stored when the gesture settles: at once on a click or key; on release after a drag, and only when the toggle will land on the other look than the one chosen before (the toggle completes from the middle of its travel on, and falls back before it). After a release, and after a second click mid-flight, the site SHALL turn when the toggle's colour next passes its midpoint on the way to where it will land; when it does not pass it, the site does not turn. After any gesture the site's look, the switch's `aria-checked` and the stored value SHALL agree. The 118 ms SHALL exist once in the styles (`--look-turn`) and equal the toggle's own value. The fade SHALL NOT touch the toggle: no element inside `[data-day-night]` takes the turning transition, so its well, knob and shadows stay on the values the toggle writes every frame. The turning rule SHALL carry no specificity, so an element with a transition of its own keeps it. When a page cannot keep up (a turn dropped more than two frames, or the glass's slow-device guard has tripped), its later turns SHALL be instant.
+The site's fade SHALL follow the knob (decided by Ezra on 17 December 2026: "if the button is at 40%, the page fade animation is done 40%"). While the knob is anywhere between the ends of its track (in the slide of a click or a key, in a drag, after a release) the page SHALL show the look the knob left and the look it is heading for, blended by the knob's place: with the knob's centre a share `p` of the way from the end it left to the other end, the page outside the toggle is the old look's picture at `1 - p` and the new look's at `p`, linear in `p`, whichever way the knob moves and however fast or slowly. The whole page is blended as one picture, so the ground, the text, the frosted windows, the glows and the ribbed panes go together. With the knob back at the end it left the page is in the old look again; at the other end it is in the new one. While a fade runs, the root's `data-look` is the look the knob is heading for (the new look is the live page, under the old look's picture); when the knob comes back, `data-look` comes back with it. The choice SHALL be stored when the gesture settles: at once on a click or key; on release after a drag, and only when the toggle will land on the other look than the one chosen before (the toggle completes from the middle of its travel on, and falls back before it). After any gesture the site's look, the switch's `aria-checked` and the stored value SHALL agree, and nothing of the fade is left on the page. The fade SHALL NOT touch the toggle: the toggle is in neither picture, draws itself live above the blend, and a press on the knob or a key on the switch is taken throughout, so a second click or a grab mid-flight works. While a view transition runs the browser gives every press to the root and nothing under the pictures is hit, so the toggle takes a press on the root at the knob's place as its own; the rest of the page takes no pointer until the knob is at an end again. The fade SHALL run on every device that allows motion: there is no slow-device guard on it (decided by Ezra on 17 December 2026). Under reduced motion there is no fade ("Still on request"). In a browser without same-document view transitions (`document.startViewTransition`) there is no fade either (decided by Ezra on 17 December 2026): the page changes look in one step when the toggle says the page turns (76 ms into a timed switch, `TIMING.theme.start`; otherwise each time the toggle's colour passes its midpoint) and starts no transition for it. `window.__look.slide` reports the fade for tests: `null` while none runs, else `{ from, to, share, ready }`, with `share` the `p` above and `ready` true once both pictures exist and are set to `share`.
 
-#### Scenario: One clock
-- **GIVEN** `TIMING.theme` in the toggle's `transition.js` and `--look-turn` in `src/styles/stone.css` in a unit test
-- **WHEN** they are read
-- **THEN** `TIMING.theme.start` is 76, `TIMING.theme.dur` is 118 and `--look-turn` is `118ms`
+#### Scenario: The page is where the knob is
+- **GIVEN** `/` at 1440x900 by day with nothing stored, scrolled to the bottom, the toggle ready and its clock driven by hand (`__toggle.manual()`)
+- **WHEN** the knob is pressed and dragged toward night to 20%, 40%, 60% and 90% of its travel, the clock stepped at each stop until the knob stands still, and a screenshot is taken at each once `__look.slide.ready` is true
+- **THEN** at each stop `__look.slide` is `{ from: 'day', to: 'night' }` with a `share` within 0.01 of the knob's own share (its box's centre between the two rest places), the four shares rise, and a pixel of the bare ground (away from the toggle, its light and every window) is the mix of the day ground `rgb(238, 234, 227)` and the night ground `rgb(29, 27, 25)` at that share, within 3 levels a channel; `data-look` is `night`, `aria-checked` is `false` and nothing is stored
 
-#### Scenario: A click, on a hand-driven clock
-- **GIVEN** `/` at 1440x900 by day, scrolled to the bottom, the toggle ready and its clock driven by hand (`__toggle.manual()`)
-- **WHEN** the switch is clicked and the clock is stepped to 70 ms, then to 80 ms, then to 1000 ms
-- **THEN** at 70 ms `data-look` is still `day`; at 80 ms it is `night` and the root carries the turning class; at 1000 ms the turning class is gone and the body's background is `rgb(29, 27, 25)`; `localStorage.look` is `night` and `aria-checked` is `true` from the click on
+#### Scenario: Text and glass go with the ground
+- **GIVEN** `/projects` at 1440x900 with the lights held still, the last row of cards and the footer on screen, the clock driven by hand; one screenshot at rest by day and one at rest by night
+- **WHEN** the page is by day again, the knob is dragged to 40% and held, and a screenshot is taken once the fade is ready
+- **THEN** `__glass.look` is `night` and every sized pane was drawn once more, no more (no cross-over of the panes' own); and at a point inside a card's ribbed pane, a point on a card's text and a point of the bare ground the pixel is the mix of the day and the night screenshot's pixel at the knob's share, within 4 levels a channel
 
-#### Scenario: A slow drag across the middle and back
-- **GIVEN** the same page by day, the clock driven by hand
-- **WHEN** the knob is pressed and dragged left in steps until the toggle's colour progress (`__toggle.probe().k`) passes 0.5, then dragged right until it is under 0.5 again, then released
-- **THEN** `data-look` is `night` after the first crossing and `day` after the second; nothing is stored while the knob is held; after the release has come to rest `data-look` is `day`, `aria-checked` is `false`, and `localStorage.look` is what it was before the drag
-
-#### Scenario: The toggle is left out of the fade
-- **GIVEN** `/` at 1440x900 by day, scrolled to the bottom, the toggle's clock driven by hand, a hero card hovered beforehand so its own transform transition has run
-- **WHEN** the switch is clicked, the clock is stepped to 100 ms and to 150 ms, and at each `getAnimations()` is read on `[data-day-night]` and every element inside it, and on the body
-- **THEN** at both moments no element of `[data-day-night]` has a running animation or transition and the track's computed `box-shadow` equals the value the toggle wrote in that frame, while the body has a running `background-color` transition; and the computed `transition-property` of `.glass-card` still names `transform`
-
-#### Scenario: Released short of the middle
-- **GIVEN** the same page by day on a light device with nothing stored, the clock driven by hand
-- **WHEN** the knob is dragged to 40% of its travel (the toggle falls back from there: it completes only from the middle on), released, and the clock is stepped to rest
-- **THEN** `data-look` never left `day`, `aria-checked` stayed `false`, and `localStorage.look` is still unset: a drag that returns is not a choice
+#### Scenario: Back before the middle
+- **GIVEN** `/` at 1440x900 by day with nothing stored, scrolled to the bottom, the clock driven by hand
+- **WHEN** the knob is dragged to 60%, back to 30%, released there, and the clock is stepped to rest
+- **THEN** at 60% and at 30% `__look.slide.share` is the knob's share within 0.01 and nothing is stored; after the release the share falls with the knob, step by step, never rising by more than 0.005 (the knob's own wobble at a release); at rest `data-look` is `day`, `aria-checked` is `false`, `localStorage.look` is still unset, the ground is the day ground, and nothing of the fade is left: `__look.slide` is `null`, the root does not carry `look-sliding`, `document.getAnimations()` holds no view-transition animation. A drag that returns is not a choice
 
 #### Scenario: Released past the middle
 - **GIVEN** the same page by day with nothing stored, the clock driven by hand
-- **WHEN** the knob is dragged fast to 60% of its travel and released there, and the clock is stepped to rest
-- **THEN** `data-look` became `night` in the step in which `__toggle.probe().k` passed 0.5; at the release `aria-checked` becomes `true` and `localStorage.look` `night`; at rest all three agree on night
+- **WHEN** the knob is dragged to 60% and released there, and the clock is stepped to rest
+- **THEN** at the release `aria-checked` becomes `true` and `localStorage.look` `night`; the share rises with the knob, never falling by more than 0.005; at rest `data-look`, `aria-checked` and `localStorage.look` agree on night, the ground is `rgb(29, 27, 25)` and nothing of the fade is left
+
+#### Scenario: A click, on a hand-driven clock
+- **GIVEN** the same page by day with nothing stored, the clock driven by hand
+- **WHEN** the switch is clicked and the clock is stepped to rest in steps of 16 ms, with one screenshot taken mid-way once the fade is ready
+- **THEN** `localStorage.look` is `night` and `aria-checked` is `true` from the click on; in every step in which the knob is between the ends `__look.slide.share` is the knob's share within 0.01; in the screenshot the bare ground is the mix of the two grounds at that step's share, within 3 levels a channel; at rest the ground is `rgb(29, 27, 25)` and nothing of the fade is left
+
+#### Scenario: The toggle is left out of the fade
+- **GIVEN** the same page by day, the clock driven by hand
+- **WHEN** the switch is clicked, the clock is stepped to 150 ms, and the fade is ready
+- **THEN** `[data-day-night]`'s computed `view-transition-name` is `day-night` (and `none` again at rest), no element inside it has a running animation or transition, the track's computed `box-shadow` equals the value the toggle wrote in that frame, and in a screenshot the knob stands where its box says, not where it stood when the fade began; that a press at the knob's place is taken mid-fade is shown by "Caught mid-flight" and "A second click mid-flight"
 
 #### Scenario: Caught mid-flight
 - **GIVEN** the same page by day, the clock driven by hand
-- **WHEN** the switch is clicked, the clock stepped to 150 ms (the site has turned to night), the knob is grabbed there and released at once short of the middle, and the clock is stepped to rest
-- **THEN** `data-look` returns to `day` in the step in which `k` passes 0.5 downward; at rest `data-look`, `aria-checked` and `localStorage.look` agree on day
-
-#### Scenario: Too slow to fade
-- **GIVEN** `/blog` (a page without ribbed panes) by day with the toggle ready, and `window.__look.slow` set to true, as a turn that dropped more than two frames sets it
-- **WHEN** the switch is clicked and the toggle's clock is stepped past 80 ms
-- **THEN** `data-look` is `night` and the root never carried the turning class
+- **WHEN** the switch is clicked, the clock stepped to 150 ms, the knob is grabbed there and released at once short of the middle, and the clock is stepped to rest
+- **THEN** the share falls with the knob after the release, never rising by more than 0.005; at rest `data-look`, `aria-checked` and `localStorage.look` agree on day and nothing of the fade is left
 
 #### Scenario: A second click mid-flight
 - **GIVEN** the same page by day, the clock driven by hand
 - **WHEN** the switch is clicked, the clock stepped to 150 ms, the switch clicked again and the clock stepped to rest
-- **THEN** `data-look` ends as `day`, `aria-checked` as `false` and `localStorage.look` as `day`
+- **THEN** `data-look` ends as `day`, `aria-checked` as `false` and `localStorage.look` as `day`, and nothing of the fade is left
 
-#### Scenario: The glass turns too
-- **GIVEN** `/projects` at 1440x900 by day with `?t=2.4`, the last row of cards and the footer on screen, the toggle ready
-- **WHEN** the switch is clicked and has come to rest
-- **THEN** every pane reports the night set (`__glass.look` is `night`) and the centre pixel of a card's text half is within 12 levels of that card's night ground
+#### Scenario: A change from outside ends the fade
+- **GIVEN** the same page by day on a light device with nothing stored, the knob dragged to 30% and held
+- **WHEN** the device turns dark
+- **THEN** the toggle reports rest in night, `data-look` is `night`, the ground is the night ground, nothing of the fade is left and nothing is stored; the release that follows changes nothing
+
+#### Scenario: No guard on the fade
+- **GIVEN** `/` at 1440x900 by day with the glass's slow-device guard tripped (`__glass.slow` is true), scrolled to the bottom, the clock driven by hand
+- **WHEN** the switch is clicked and the clock stepped to 150 ms
+- **THEN** `__look.slide` is not `null` and becomes ready: the page fades; and `window.__look` has no `slow`
+
+#### Scenario: Without view transitions, a click
+- **GIVEN** `/` at 1440x900 by day with nothing stored and `document.startViewTransition` removed before the page's scripts run, scrolled to the bottom, the clock driven by hand
+- **WHEN** the switch is clicked and the clock is stepped to 70 ms, then to 80 ms, then to rest
+- **THEN** at 70 ms `data-look` is still `day`; at 80 ms it is `night`, the body's background is `rgb(29, 27, 25)` at once and `document.getAnimations()` is empty; `__look.slide` is `null` throughout; `localStorage.look` is `night` and `aria-checked` is `true` from the click on
+
+#### Scenario: Without view transitions, a drag across the middle and back
+- **GIVEN** the same page by day, `document.startViewTransition` removed, the clock driven by hand
+- **WHEN** the knob is pressed and dragged left in steps until the toggle's colour progress (`__toggle.probe().k`) passes 0.5, then dragged right until it is under 0.5 again, then released
+- **THEN** `data-look` is `night` after the first crossing and `day` after the second; nothing is stored while the knob is held; after the release has come to rest `data-look` is `day`, `aria-checked` is `false`, and `localStorage.look` is what it was before the drag
 
 ### Requirement: Still on request
 With `prefers-reduced-motion: reduce` the toggle SHALL be still: it is drawn at rest in the look in force, with its light at rest; a click, Enter, Space or a press that ends on the knob flips the look at once, with no slide, no cells in flight, no swing of the light and no fade of the site; the knob SHALL NOT follow a drag; no animation frame loop runs while it rests. Switching reduced motion on while the toggle is in flight SHALL put it at rest in its destination at once.
@@ -394,7 +404,7 @@ With `prefers-reduced-motion: reduce` the toggle SHALL be still: it is drawn at 
 #### Scenario: A still flip
 - **GIVEN** `/` at 1440x900 by day with reduced motion, scrolled to the bottom, the toggle ready
 - **WHEN** the footer is screenshotted twice 30 frames apart, the switch is clicked, and the footer is screenshotted in the next frame and again 30 frames later
-- **THEN** the first pair is identical; right after the click `data-look` is `night`, the body's background is `rgb(29, 27, 25)`, the root carries no turning class and the toggle reports rest in night (`__toggle.state().mode` is `rest`); the second pair is identical; `document.getAnimations()` is empty throughout
+- **THEN** the first pair is identical; right after the click `data-look` is `night`, the body's background is `rgb(29, 27, 25)`, `__look.slide` is `null` and the toggle reports rest in night (`__toggle.state().mode` is `rest`); the second pair is identical; `document.getAnimations()` is empty throughout
 
 #### Scenario: A drag does not move the knob
 - **GIVEN** the same page with reduced motion, by day

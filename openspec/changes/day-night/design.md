@@ -32,7 +32,7 @@ by a pixel; every text reads at 4.5:1; the site has no View Transitions (checked
 - Every colour on the site has a day and a night value in one place.
 - Every light has a night set, and the panes redraw when the look changes.
 - The toggle arrives unchanged, on the site's ground, cheap while off screen.
-- The site turns on the toggle's own clock.
+- The site's fade follows the knob's position.
 - The three design documents describe the site as built.
 
 **Non-Goals**
@@ -79,16 +79,14 @@ missing API gives `day` or the device's look, never an error.
 `look.js` API (wording only code reads):
 
 - `getLook()`: `'day' | 'night'`, from `data-look`.
-- `setLook(look, { source, turn })`: what the page paints. Sets `data-look` and the metas;
-  `turn: true` adds the class `look-turning` for the turn (decision 9), otherwise the change is
-  instant. Dispatches `lookchange` on `document` with `detail: { look, turn, source }`, `source`
-  one of `switch`, `device`, `storage`, `restore`, `test`.
-- `setChoice(look, { store })`: what the visitor chose. Sets `aria-checked` (its only writer) and,
-  with `store: true`, writes the key. For every source but `switch` it is called together with
-  `setLook`. For the switch the two come apart for a moment: the choice at the click or the
-  release, the painted look when the toggle's colour gets there.
-- `window.__look = { get, set, slow }` for tests; `set(look)` applies both without storing, with
-  the source `test`.
+- `setLook(look, { source })` ends any active fade, holds CSS transitions off and sets `data-look`
+  and the theme-color metas. Every call dispatches `lookchange` on `document` with
+  `detail: { look, source }`. The sources are `switch`, `device`, `storage`, `restore` and `test`.
+- `setChoice(look, { store })` sets `aria-checked` and writes the key when `store` is true.
+  The toggle records the choice on a click, a key or a release that changes the chosen look.
+- `window.__look = { get, set, slide }` exposes the painted look, a setter that applies a look
+  without storing it (source `test`), and the current fade. `slide` is `null` at rest or reports
+  `{ from, to, share, ready }` during a fade.
 
 The toggle listens to `lookchange` and goes to rest in the new look for every source but
 `switch`, ending a drag or a flight; it ignores its own. Without the `source` field it could not
@@ -154,7 +152,6 @@ The token names are a contract between task groups 4 to 8:
 | `--veil` (dialog backdrop) | `rgb(238 234 227 / .6)` | `rgb(29 27 25 / .6)` | the ground |
 | `--grain` (grain opacity) | `.55` | `.08` | half of night.css's `.16` (decision 13, measured) |
 | `--page-light-near`, `--page-light-deep` (the head light of /blog and /resume) | `.42`, `.3` | `.34`, `.24` | not in the mock; dimmed until `--stone-ink-2` holds 4.5:1 over it (decision 13, built) |
-| `--look-turn` | `118ms` | same | the toggle's `TIMING.theme.dur` |
 
 The remaining literals are alpha families (white rims and sheens, warm shadows
 `rgb(70 50 30 / a)`, ink washes `rgb(17 17 16 / a)`, white washes, the field fill
@@ -243,17 +240,13 @@ var(--fallback-day, none) }`, and in both night blocks the night pair. So withou
 without JavaScript the cards, text half included, still turn. `fallbackFor(card, look)` builds
 the night gradient from the night set.
 
-`panes.js` parses both sets at mount into `c.sets = { day, night }`, reads `data-look` once, and
-on `lookchange`: sets the current set, marks every pane stale, and draws every sized pane (the
-existing `drawAll`), also while the loop is held (reduced motion, the slow-device guard, `?t=`).
-With `detail.turn` and motion allowed, panes on screen cross over for `--look-turn`: per frame
-the old set is drawn, then the new one is copied over it at the turn's progress
-(`globalAlpha`); panes off screen are drawn once from the new set. `matchMedia('print')` and
-`beforeprint`/`afterprint` switch the panes to the day set and back. `window.__glass.look`
-reports the set in use.
+`panes.js` parses both sets at mount into `c.sets = { day, night }` and draws from the set
+selected by `data-look`. When the look changes, it draws every sized pane once from the new set,
+on screen or off, including while the loop is held (reduced motion, the glass guard or `?t=`).
+During a fade the page's two pictures include the panes, so the panes blend with the ground
+and text (decision 9). `matchMedia('print')` and `beforeprint`/`afterprint` switch the panes to
+the day set and back. `window.__glass.look` reports the set in use.
 
-- Rejected: a second canvas per pane, one per look, cross-faded in CSS. Twice the canvas memory
-  on a page with up to forty panes, for a seven-frame fade.
 - Rejected: reloading the page on a flip. It would cut the toggle's own animation off.
 - Rejected: one generic day-to-night mapping in code and no data. The hero's four are tuned by
   hand in the approved pictures; a rule cannot reproduce them.
@@ -327,7 +320,7 @@ keeps the constants (`KNOB` 135, track 295 by 152, radius 54, inset 9, rim margi
 `INK` table minus `page`, the render and tick, the pointer drag, the keyboard path, and the
 hooks (as `window.__toggle`: `ready`, `at`, `rest`, `step`, `probe`, `state`, `renderer`, plus
 `manual()`, `gl`, `draws`). It loses the reference video, the speed, pause, step, auto and flip
-controls and the readout. It gains: `mount(root, { look, onChoose, onTurn })` and `dispose()`;
+controls and the readout. It gains: `mount(root, { look, onChoose, onTurn, onSlide })` and `dispose()`;
 the credit header, verbatim; the still state (decision 10); one shared WebGL context
 (decision 11); a fresh size on a change of device pixel ratio (the study reads it once). Its
 three `knob.setAttribute('aria-checked', ...)` lines (`main.js` 108, 119, 159) become calls of
@@ -472,77 +465,44 @@ rule.
 - Rejected: `<input type="checkbox">`. The study's control is a button with `role="switch"`, and
   its drag handling is built on it.
 
-### 9. The site turns on the toggle's clock
+### 9. The site fades with the knob
 
-The toggle already has a clock for its own page colour: `TIMING.theme = { start: 76, dur: 118 }`
-and `themeK(t) = 0.5 * (1 - cos(pi * phase))`. The site uses the same two numbers.
+Ezra's rule is “if the button is at 40%, the page fade animation is done 40%”. The ground, ink,
+glows and glass all blend by the same share of the knob's travel, during a click, key press,
+drag or release. When the knob goes back, the fade goes back with it. The choice is stored on a
+click or key, or when a drag is released toward the other look. A release before the middle falls
+back, and a release at or past the middle completes.
 
-The toggle tells the site two things, through the two callbacks of `mount`:
+The toggle's `reportSlide` calls `onSlide(n, { held, moving })` with the drawn knob centre's share
+from day to night. When the knob leaves an end, `slidePage` calls
+`document.startViewTransition`. The browser captures the departing look, then the update
+callback changes the DOM to the other look in one step and redraws its panes. Once both pictures
+are ready, the view transition's animations are paused. On every toggle frame `slidePage` sets
+their `currentTime` to the share of their duration reached by the knob. The blend ends when
+the knob is free and the share is 0 or 1 or the motion has stopped. If the knob goes back to
+the end it left, the DOM returns to that look. Outside changes end the blend and reset the toggle
+to the look in force.
 
-- `onChoose(look)`: the visitor's choice changed. At a click or key: at once. After a drag: on
-  release, and only when the toggle will land on the other look. `look.js` answers with
-  `setChoice(look, { store: true })`.
-- `onTurn(look)`: the page should now show this look. `look.js` answers with
-  `setLook(look, { source: 'switch', turn: true })`.
+The three original objections to the View Transitions API were addressed as follows.
 
-When `onTurn` fires:
+- **The toggle would be in the pictures.** The CSS names `[data-day-night]` separately as
+  `day-night`, hides its old picture and gives its live new picture no animation. The switch
+  keeps its own drawing throughout the fade.
+- **The pictures would swallow clicks.** They do: while a view transition runs the browser hits
+  nothing under the pictures and gives every press to the root (measured on 17 December 2026;
+  `pointer-events: none` on `::view-transition` does not change it). `toggle.js` therefore
+  listens for `pointerdown` on the root and takes a press at the knob's place as the knob's,
+  so a grab or a second click mid-flight works; keys reach the focused switch as always. The
+  rest of the page takes no pointer until the knob is at an end again: a quarter of a second
+  after a click, and during a drag the pointer is on the knob anyway.
+- **Support is uneven.** Without the API, the page changes in one step on `onTurn`, 76 ms into
+  a timed switch from rest or at each crossing of the toggle's colour midpoint otherwise.
+  With reduced motion the toggle and page both change in one step. Instant changes hold CSS
+  transitions off through the new paint. The fade has no slow-device guard.
 
-- **A timed switch from rest** (click, Enter, Space): when the toggle's clock passes 76 ms, so
-  the site's fade and the toggle's own `themeK` run side by side.
-- **Everything else** (a drag, a release, a second click mid-flight, a knob caught mid-flight):
-  each time the toggle's colour progress `V.k` crosses 0.5, in either direction (for the drag,
-  Ezra's open decision 1, pick a).
-
-What the study's release rule means for this: `releaseWillComplete = (q) => q >= 0.5`
-(`transition.js` 254) and in a drag `k = smooth(0.2, 0.8, q)` (line 252), so the colour is at
-its midpoint exactly when the knob is. A knob let go before the middle falls back and its colour
-never crosses; one let go past the middle completes and its colour has crossed already. There is
-no flick that completes from short of the middle. A crossing during a release can only happen
-when the knob was caught mid-flight and let go inside the 150 ms in which the caught colour
-fades into the drag's (`GRAB_FADE`); the crossing rule covers it without a special case.
-
-The fade itself: the class `look-turning` on the root for `--look-turn` (118 ms), and one rule,
-`:where(html.look-turning) *:not([data-day-night], [data-day-night] *)` with its `::before` and
-`::after`, giving `transition: color, background-color, border-color, outline-color, box-shadow,
-fill, stroke` over `--look-turn` with `cubic-bezier(0.37, 0, 0.63, 1)`, the sine ease in and
-out. Two properties of that rule matter:
-
-- **The toggle is left out.** Its well and knob are CSS (`style.css` 78 to 83 and 115:
-  gradients and box-shadows on custom properties that `render()` writes every frame, `main.js`
-  245 to 259). Under the fade those would lag the toggle's own motion by up to 118 ms on every
-  flip. Nothing inside `[data-day-night]` takes the rule, and `day-night.css` reads no site
-  token but the focus ring's ink.
-- **It has no specificity** (`:where`). An element with a transition of its own (a card's
-  `transform`, the bar's glow, a drawing's stroke) keeps it; its inherited colours still fade
-  with its parent. With `!important` or a real specificity the rule would replace those
-  transitions for 118 ms and cut a hover in mid-move.
-
-`opacity` is not in the list: the grain's strength changes by look, but it is small and under a
-blur, and a blanket opacity transition would catch the windows' own plays.
-
-- **Reduced motion**: no class, no transition; `data-look` changes in the click's own task.
-- **Too slow**: `look.js` counts the frames of each turn; a turn that drops more than two (a
-  gap over 34 ms), or a tripped glass guard (`__glass.slow`, where the page has panes), sets
-  `__look.slow`, and later turns on that page are instant. Pages without panes had no such
-  signal.
-- The glass crosses over in the same 118 ms (decision 4).
-
-Who builds what: group 6 builds the toggle with both callbacks and `look.js`'s answers without
-the fade (`turn` is accepted and ignored), so every flip test of group 6 passes on an instant
-turn. Group 8 adds the class, the rule, the panes' cross-over and the slow fallback, and touches
-neither `toggle.js` nor the callbacks.
-
-`--look-turn` is the one place the number lives in CSS; a unit test holds it equal to
-`TIMING.theme.dur`.
-
-- Rejected: the View Transitions API (`document.startViewTransition`). It would cross-fade a
-  snapshot of the page, toggle included, and the toggle is mid-animation; it swallows clicks for
-  its duration (the second click mid-flight); support is uneven.
-- Rejected: driving every colour from JavaScript per frame with the toggle's `themeK`. Exact, but
-  it means a style recalculation of the whole page per frame from script; the CSS transition
-  with the same start, duration and curve gives the same picture.
-- Rejected: a slower site fade (300 ms or so). The toggle's own page would have turned before
-  the site around it; the two would visibly disagree.
+The timed 118 ms CSS fade on the toggle's clock was built first in `581e193`. After seeing both
+versions on 17 December 2026, Ezra chose the knob-driven fade (`f5b4dfb`) and dropped the timed
+fade as a fallback the same day.
 
 ### 10. Still on request
 
@@ -726,9 +686,9 @@ in the build at 1440 and 390 by the browser tests):
    browser at low alpha; the fixture compares premultiplied values with a tolerance of 1 level.
 3. **A day pixel moves while literals become tokens.** → Mitigation: day baselines are captured
    first (task 1.1) and compared after every group.
-4. **The page-wide transition for the turn is heavy** on a long post with frosted windows. →
-   Mitigation: it lasts 118 ms; `look.js` measures each turn and makes later ones instant on a
-   page that dropped more than two frames (decision 9). Measured in task 9.
+4. **Capturing and blending the page may be slow** on a long post or a page with frosted windows.
+   Task 9.3 reports the time from the knob leaving its end until both pictures exist, and the
+   blend's frame rate. The findings are measurements only.
 5. **The toggle's light on warm stone** may read differently than on the study's grey (the day
    glow adds red and takes blue; on `#EEEAE3` the red clips at white sooner). → Mitigation:
    Ezra's eye in task 10; the only dial offered is the day glow's colour in `toggle.js`, not the
@@ -759,10 +719,7 @@ those with the old `theme` key are treated as new. Rollback is a revert of the m
 
 For Ezra (worded in `proposal.md`):
 
-1. What the page does during a slow drag: (a) turns as the knob passes the middle [picked in the
-   spec], (b) fades with the knob, (c) waits for release. If he picks (b) or (c), the drag
-   clause and the scenario "A slow drag across the middle and back" of `day-night` "The site
-   turns with the toggle" change, and decision 9 with them.
+1. Answered, 17 December 2026. The page fades with the knob throughout a drag (decision 9).
 2. The switch's name for screen readers: "Dark mode" or "Night".
 3. Answered, 16 December 2026: yes to the order of decision 13 (glow tunes first, glass opacity
    second up to 60%, inks last), and to the night grain at half strength before it.
@@ -788,7 +745,8 @@ New:
   `glyphs.js`, `pixel.js`, `frame.js`, `color.js`, `glfield.js`, `page.js`, `rim.json`,
   `glyph.json`, `page.json`
 - `src/styles/day-night.css`
-- `tests/lib/expect.mjs`, `tests/lib/look.mjs`, `tests/lib/imports.mjs`
+- `tests/lib/expect.mjs`, `tests/lib/look.mjs`, `tests/lib/imports.mjs`,
+  `tests/lib/day-night-footer.mjs`
 - `tests/toggle-cells.test.mjs`, `-drag`, `-dragaim`, `-draglag`, `-frame`, `-glfield`,
   `-glyphs`, `-objects`, `-page`, `-reclick`, `-release`, `-rim`, `-rimfield`, `-transition`
   (fourteen files)
@@ -797,13 +755,13 @@ New:
   script that recorded them from the study
 - `tests/day-night-look.test.mjs`, `tests/day-night-tokens.test.mjs`,
   `tests/day-night-glass.test.mjs`, `tests/day-night-toggle.test.mjs`,
-  `tests/day-night-turn.test.mjs`, `tests/day-night-docs.test.mjs`
+  `tests/day-night-slide.test.mjs`, `tests/day-night-docs.test.mjs`
 - `tests/day-night-baseline.e2e.mjs` (the day baselines themselves stay outside the repository:
   screenshots differ between machines, so the comparison runs locally during the build and is
   skipped in CI; the standing protection of the day look is the token tests),
   `tests/day-night-look.e2e.mjs`, `tests/day-night-tokens.e2e.mjs`,
   `tests/day-night-glass.e2e.mjs`, `tests/day-night-hero.e2e.mjs`,
-  `tests/day-night-footer.e2e.mjs`, `tests/day-night-turn.live.e2e.mjs`
+  `tests/day-night-footer.e2e.mjs`, `tests/day-night-slide.live.e2e.mjs`
 
 Changed:
 
