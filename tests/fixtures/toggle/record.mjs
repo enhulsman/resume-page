@@ -2,6 +2,8 @@
 // task 1.2 to 1.4). Its output is committed beside it; it is not part of any test run.
 //
 //   TOGGLE_STUDY=/home/wsl/Coding/studies/02-toggle node tests/fixtures/toggle/record.mjs
+//   ... record.mjs --composites   the ten composites alone: their PNGs and their entries in manifest.json;
+//                                 every other file, and the rest of the manifest, stay byte for byte
 //
 // It stops unless the study's checkout is at commit 4f49c0a with src/ and index.html as committed.
 // Files are read from that commit (git show), never from the working tree; the browser half serves the
@@ -18,7 +20,7 @@
 // <state> is `<from>-rest` or `<from>-<ms>`: at rest in that look, or ms into a switch from it (seed 1).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -32,6 +34,7 @@ const STUDY = process.env.TOGGLE_STUDY;
 const COMMIT = '4f49c0a';
 const PORT = 5191;
 const STATIC_ONLY = process.argv.includes('--static'); // the tables, constants and manifest hashes only
+const COMPOSITES_ONLY = process.argv.includes('--composites'); // the composites and their manifest entries only
 
 const MODULES = ['transition.js', 'rimfield.js', 'rim.js', 'glyphs.js', 'pixel.js', 'frame.js', 'color.js', 'glfield.js', 'page.js', 'rim.json', 'glyph.json', 'page.json'];
 const TESTS = ['cells', 'drag', 'dragaim', 'draglag', 'frame', 'glfield', 'glyphs', 'objects', 'page', 'reclick', 'release', 'rim', 'rimfield', 'transition'];
@@ -54,7 +57,7 @@ const dirty = git('status', '--porcelain', '--', 'src', 'index.html', 'public').
 if (dirty) die(`the study's src/, index.html or public/ differ from the commit:\n${dirty}`);
 
 // ---- 1.3: the measurement tables and the constants ----
-for (const t of TABLES) writeFileSync(join(OUT, t), show(`ref/${t}`));
+if (!COMPOSITES_ONLY) for (const t of TABLES) writeFileSync(join(OUT, t), show(`ref/${t}`));
 
 /** Where the expression that starts at `i` ends: the first `,` or `;` (or `}` closing it) at depth 0. */
 function exprEnd(src, i) {
@@ -88,7 +91,7 @@ for (let i = 0; i < noComments.length;) {
   if (entry) { const k = entry.slice(0, entry.indexOf(':')).trim(); ink[k] = entry.slice(entry.indexOf(':') + 1).trim(); }
   i = end + 1;
 }
-writeFileSync(join(OUT, 'main-constants.json'), JSON.stringify({
+if (!COMPOSITES_ONLY) writeFileSync(join(OUT, 'main-constants.json'), JSON.stringify({
   note: "Source text of the declarations toggle.js takes from the study's main.js (openspec day-night, \"The same constants\"); compare white space aside. `ink`: INK's entries without comments; the site leaves out `page`.",
   commit: head, source: 'src/main.js', declarations, ink,
 }, null, 1) + '\n');
@@ -140,8 +143,8 @@ const browser = await chromium.launch({ args: SWIFTSHADER });
 const rafs = (page, n = 2) => page.evaluate((k) => new Promise((r) => { let i = k; const f = () => (--i ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); }), n);
 
 /** The study at a pixel ratio, its own clock stopped (the harness's pause), its reference video not loaded. */
-async function openStudy(dpr) {
-  const context = await browser.newContext({ viewport: { width: 1600, height: 760 }, deviceScaleFactor: dpr });
+async function openStudy(dpr, from = browser) {
+  const context = await from.newContext({ viewport: { width: 1600, height: 760 }, deviceScaleFactor: dpr });
   await context.route(/\.mp4(\?|$)/, (r) => r.abort());
   const page = await context.newPage();
   const errors = [];
@@ -274,17 +277,22 @@ async function recordCanvases(dpr, edges, files) {
   await context.close();
 }
 
+// Every composite in a browser of its own, launched for that one shot: Chromium keeps the blurred mask of a
+// rounded box per bucket of blur sizes for the life of the process, so a shot taken after another reused
+// the first one's mask (the wall line's 1 px blur at 135 ms drew with day-rest's 0.5 px mask).
 async function recordComposites(files) {
-  const { context, page, errors } = await openStudy(2);
   mkdirSync(join(OUT, 'composite'), { recursive: true });
-  await page.mouse.move(5, 5);
-  await page.evaluate(() => { window.__study.hide('#page'); document.activeElement?.blur(); });
   const shots = [
     { from: 'day', ms: null, ground: 'day' },
     { from: 'night', ms: null, ground: 'night' },
     ...['day', 'night'].flatMap((from) => MOMENTS.flatMap((ms) => ['day', 'night'].map((ground) => ({ from, ms, ground })))),
   ];
   for (const s of shots) {
+    const own = await chromium.launch({ args: SWIFTSHADER });
+    try {
+    const { page, errors } = await openStudy(2, own);
+    await page.mouse.move(5, 5);
+    await page.evaluate(() => { window.__study.hide('#page'); document.activeElement?.blur(); });
     const colour = GROUNDS[s.ground];
     const name = `composite/${s.from}-${s.ms ?? 'rest'}-on-${colour.slice(1)}.png`;
     const at = ({ from, ms }) => {
@@ -302,12 +310,27 @@ async function recordComposites(files) {
     writeFileSync(join(OUT, name), buf);
     const { width, height } = PNG.sync.read(buf);
     files[name] = { dpr: 2, from: s.from, ms: s.ms, ground: colour, width, height, clip };
+    if (errors.length) die(`page errors: ${errors.join('; ')}`);
+    console.log(`${name}: in a browser of its own`);
+    } finally {
+      await own.close();
+    }
   }
-  if (errors.length) die(`page errors: ${errors.join('; ')}`);
-  await context.close();
 }
 
 try {
+  if (COMPOSITES_ONLY) {
+    // the manifest as committed, its composite entries replaced in place (same keys, same order)
+    const kept = JSON.parse(readFileSync(join(OUT, 'manifest.json'), 'utf8'));
+    rmSync(join(OUT, 'composite'), { recursive: true, force: true });
+    const fresh = {};
+    await recordComposites(fresh);
+    const old = Object.keys(kept.fixtures.files).filter((n) => n.startsWith('composite/'));
+    if (old.length !== Object.keys(fresh).length || old.some((n) => !fresh[n])) die('the composites recorded are not the ones in the manifest');
+    for (const n of old) kept.fixtures.files[n] = fresh[n];
+    writeFileSync(join(OUT, 'manifest.json'), JSON.stringify(kept, null, 1) + '\n');
+    console.log(`composites: ${old.length} recorded, each in a browser of its own`);
+  } else {
   rmSync(join(OUT, 'canvas'), { recursive: true, force: true });
   rmSync(join(OUT, 'composite'), { recursive: true, force: true });
   const gestures = await recordMotion();
@@ -329,6 +352,7 @@ try {
   const bytes = Object.keys(files).reduce((n, f) => n + statSync(join(OUT, f)).size, 0);
   console.log(`canvases and composites: ${Object.keys(files).length} files, ${bytes} bytes; largest edge alpha ${maxEdge}`);
   if (maxEdge > 1) console.log(`STOP (design decision 7): an outer ring reaches alpha ${maxEdge}: ${Object.entries(edges).filter(([, a]) => a > 1).map(([f, a]) => `${f} ${a}`).join(', ')}`);
+  }
 } finally {
   await browser.close();
   await server.close();
