@@ -294,6 +294,18 @@ scenarios, starting from the mock (`night.css` lines 60 to 97: warm layers at .5
 Wider than 760 px each hero card gets `box-shadow: 0 26px 46px -22px rgb(spill / .5)` by night
 (the mock's `--n-spill`), none on a phone.
 
+**Built, 17 December 2026.** The night gain is 1.7. The scenario "Lit from below, more than by
+day" compares the layers at the still moment (`?t=2.4`), where Henk needs 1.647 and the other
+three 1.25 to 1.29. The first build read the requirement's "at the same moment" as every moment
+of the loop; Henk's night light goes down to 0 where his day light is flat at its brightest, so
+that reading needs 2.5, and at the 2.6 it chose the rest layers stood at .47 to .91 against the
+approved picture's .5, the lower half of the name in saturated blue and red (review by Codex
+Astra 6.3, which also showed that no gain can make a phone's peak 1.25 times a day peak that is
+already at full strength). The requirement now says what the gain is: at equal light, 1.25 times
+or more, never above full strength. The 46% of "The resting tint follows the loop" is the model's
+share (`spillK`), before the gain and the cap, as it already was on a phone by day, where the
+peak stands at full strength.
+
 - Rejected: the page's ink for the name. The direction's signature is that the name is stone
   and the lamps colour it; in `#EEEAE3` the light has nothing to show on.
 - Rejected: no light under reduced motion (as by day). Then night's one signature disappears for
