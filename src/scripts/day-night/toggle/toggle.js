@@ -315,7 +315,7 @@ export function restCells(look) {
 let root = null, stage = null, track = null, knob = null, still = null;
 let cells = null, cctx = null, halo = null, hctx = null;
 let rim = null, rimFar = null, pageCanvas = null, rctx = null, fctx = null, pctx = null;
-let callbacks = { onChoose: () => {}, onTurn: () => {} };
+let callbacks = { onChoose: () => {}, onTurn: () => {}, onSlide: () => {} };
 let dpr = 1, CS = null, RSW = null, RSH = null, PSW = null, PSH = null;
 let glr = null; // the shared WebGL renderer, or null (released, lost, or never had)
 let canGL = false; // a context could be made at mount: the renderer is 'gl' and the toggle moves
@@ -458,6 +458,20 @@ function lookShown() {
 function report() {
   const s = lookShown();
   if (s !== shown) { shown = s; callbacks.onTurn(s); }
+  reportSlide();
+}
+// Where the knob stands on the track, as a share of the way from the day end (0) to the night end (1), from the
+// centre of the box being drawn; `held` while a finger or the mouse has it, `moving` while a motion runs. The page
+// fades by this share (look.js): the knob at 40 % of the way, the page 40 % turned.
+let slid = '';
+function reportSlide() {
+  const b = view().box, c = b.left + b.w / 2;
+  const n = clamp01((X.day + KNOB / 2 - c) / (X.day - X.night));
+  const held = Boolean(drag), moving = Boolean(tr);
+  const key = `${n}|${held}|${moving}`;
+  if (key === slid) return;
+  slid = key;
+  callbacks.onSlide(n, { held, moving });
 }
 
 // ---- render ----
@@ -862,12 +876,12 @@ const on = (target, type, fn, opts) => { target.addEventListener(type, fn, opts)
  * Returns { dispose, release, restore }: release() gives the WebGL context up (the canvases keep their frame),
  * restore() makes a new one.
  */
-export function mount(el, { look = 'day', onChoose = () => {}, onTurn = () => {} } = {}) {
+export function mount(el, { look = 'day', onChoose = () => {}, onTurn = () => {}, onSlide = () => {} } = {}) {
   if (root) dispose();
   root = el;
   stage = el.querySelector('.dn-stage'); track = el.querySelector('.dn-track'); knob = el.querySelector('.dn-knob');
   still = el.querySelector('.dn-still');
-  callbacks = { onChoose, onTurn };
+  callbacks = { onChoose, onTurn, onSlide };
   const canvas = (cls) => { const c = document.createElement('canvas'); c.className = cls; c.setAttribute('aria-hidden', 'true'); return c; };
   pageCanvas = canvas('dn-light'); rimFar = canvas('dn-rim dn-rim-far'); rim = canvas('dn-rim'); cells = canvas('dn-cells');
   stage.insertBefore(pageCanvas, track);
@@ -918,7 +932,7 @@ export function mount(el, { look = 'day', onChoose = () => {}, onTurn = () => {}
       if (ms === null) return render();
       seed = s;
       const keep = callbacks;
-      callbacks = { onChoose: () => {}, onTurn: () => {} }; // a test's jump says nothing to the page
+      callbacks = { onChoose: () => {}, onTurn: () => {}, onSlide: () => {} }; // a test's jump says nothing to the page
       startSwitch();
       callbacks = keep;
       sim = tr.t0 + ms;
@@ -1010,6 +1024,6 @@ export function dispose() {
   }
   root.dataset.toggleArrival = 'still';
   root = stage = track = knob = still = cells = cctx = halo = hctx = rim = rimFar = pageCanvas = rctx = fctx = pctx = null;
-  callbacks = { onChoose: () => {}, onTurn: () => {} };
+  callbacks = { onChoose: () => {}, onTurn: () => {}, onSlide: () => {} };
   if (window.__toggle) window.__toggle.ready = false;
 }

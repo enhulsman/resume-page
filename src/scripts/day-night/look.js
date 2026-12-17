@@ -189,12 +189,71 @@ export function turnElapsed({ start, duration, animation }, at) {
 function canFade() {
   if (reduced() || document.hidden) return false;
   if (window.__look?.slow) return false;
-  if (window.__glass?.slow) { if (window.__look) window.__look.slow = true; return false; }
+  // The glass guard and a turn's dropped frames no longer switch the fade off (17 December 2026):
+  // on real devices one slow first turn made every later turn instant.
   return true;
 }
 
 let turning = null;
 let held = 0; // the hold's pending frame
+
+// ---- the slide: the page fades with the knob's position (17 December 2026, the owner's rule) ----
+// "If the button is at 40 %, the page fade is done 40 %." When the knob leaves an end of the track the
+// page is photographed in the look it has, turned to the other look underneath, and the two pictures are
+// blended by the knob's share of the way (a view transition whose animations are paused and set to that
+// share on every frame). The whole page is one picture, so glass, glows and text go together. Back at the
+// end it left, the page is turned back; at the other end the picture is dropped. The toggle is left out of
+// the picture and keeps drawing itself (stone.css). Without view transitions the page turns at the
+// colour's midpoint as before (onTurn).
+const SLIDING = 'look-sliding';
+const SLIDE_MS = 1000; // the paused animations' length (stone.css); only the share matters
+let slide = null; // { from, to, p, vt, anims }
+const canSlide = () => typeof document.startViewTransition === 'function' && canFade();
+function showLook(look) {
+  holdStill();
+  paint(look);
+  document.dispatchEvent(new CustomEvent('lookchange', { detail: { look, turn: false, source: 'switch' } }));
+}
+function scrub() {
+  if (!slide?.anims) return;
+  const at = Math.min(0.9999, Math.max(0, slide.p)) * SLIDE_MS;
+  for (const a of slide.anims) { try { a.currentTime = at; } catch { /* the transition has ended */ } }
+}
+function endSlide(look) {
+  const s = slide;
+  slide = null;
+  if (getLook() !== look) showLook(look);
+  try { s?.vt.skipTransition(); } catch { /* already over */ }
+  document.documentElement.classList.remove(SLIDING);
+}
+function slidePage(n, { held: inHand = false, moving = false } = {}) {
+  if (!slide) {
+    if (!canSlide()) return;
+    const from = getLook(), p = from === 'day' ? n : 1 - n;
+    if (!inHand && !moving) { // at rest: the page shows the end the knob stands at
+      const want = n >= 0.5 ? 'night' : 'day';
+      if (want !== from) showLook(want);
+      return;
+    }
+    if (p <= 0) return;
+    if (p >= 1 && !inHand) { showLook(from === 'day' ? 'night' : 'day'); return; }
+    const to = from === 'day' ? 'night' : 'day';
+    const s = slide = { from, to, p, vt: null, anims: null };
+    document.documentElement.classList.add(SLIDING);
+    s.vt = document.startViewTransition(() => { if (slide === s) showLook(to); });
+    s.vt.ready.then(() => {
+      if (slide !== s) return;
+      s.anims = document.getAnimations().filter((a) => a.effect?.pseudoElement?.startsWith('::view-transition'));
+      for (const a of s.anims) a.pause();
+      scrub();
+    }).catch(() => {});
+    s.vt.finished.then(() => { if (slide === s) endSlide(getLook()); }).catch(() => {});
+    return;
+  }
+  slide.p = slide.from === 'day' ? n : 1 - n;
+  if (!inHand && (slide.p >= 1 || slide.p <= 0 || !moving)) { endSlide(slide.p >= 0.5 ? slide.to : slide.from); return; }
+  scrub();
+}
 
 function startTurn() {
   const el = document.documentElement;
@@ -221,7 +280,6 @@ function turnFrame(s, stamp) {
   }
   if (elapsed < s.duration + MARGIN) { requestAnimationFrame((next) => turnFrame(s, next)); return; }
   endTurn();
-  if (tooSlow(s.gaps, s.first, s.tail) && window.__look) window.__look.slow = true;
 }
 function endTurn() {
   turning = null;
@@ -416,7 +474,8 @@ function toggleWhenNear() {
       handle = drawing.mount(el, {
         look: getLook(),
         onChoose: (look) => setChoice(look, { store: true }),
-        onTurn: (look) => setLook(look, { source: 'switch', turn: true }),
+        onTurn: (look) => { if (!canSlide()) setLook(look, { source: 'switch', turn: true }); },
+        onSlide: slidePage,
       });
     } catch {
       drawing.dispose(); // drop any canvases, listeners and context left by a partial mount

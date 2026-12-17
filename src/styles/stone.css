@@ -266,6 +266,17 @@
   }
 }
 
+/* ---- the slide: the page fades with the knob's position (look.js, slidePage). The old and the new
+   look are two pictures of the whole page, blended by the share look.js sets on the paused animations.
+   The toggle is left out and stays live above them; the layer never takes the pointer. ---- */
+::view-transition { pointer-events: none; }
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) { animation-duration: 1s; animation-timing-function: linear; animation-delay: 0s; }
+html.look-sliding [data-day-night] { view-transition-name: day-night; }
+::view-transition-old(day-night) { display: none; }
+::view-transition-new(day-night) { animation: none; opacity: 1; mix-blend-mode: normal; }
+
 /* ---- the turn between the looks (openspec day-night, design decision 9): while the root carries
    look-turning (look.js, on a flip of the switch) every colour eases over --look-turn with the
    toggle's own sine ease. Wrapped whole in :where(), so it carries no specificity (the pseudo-elements
