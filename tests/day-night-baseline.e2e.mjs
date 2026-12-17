@@ -25,6 +25,7 @@ import { join } from 'node:path';
 import { PNG } from 'playwright-core/lib/utilsBundle';
 import { chromium } from 'playwright';
 import { SWIFTSHADER } from './lib/browser.mjs';
+import site from '../src/config/site.ts';
 
 const BASE = process.env.BASE || 'http://localhost:4321';
 const DIR = process.env.DAY_BASELINE;
@@ -32,7 +33,23 @@ const WRITE = process.env.DAY_BASELINE_WRITE === '1';
 const ROUTES = [['/', 'home'], ['/projects', 'projects'], ['/blog', 'blog'], ['/resume', 'resume'], ['/contact', 'contact']];
 const SIZES = [[1440, 900], [390, 844]];
 const TOLERANCE = 2;
-const SHOTS = 8; // fresh shots a pixel gets before it counts as moved (the header says why)
+const SHOTS = 8;
+/**
+ * The day the baselines were captured (`DAY_BASELINE_DATE` when they are captured anew). The
+ * homepage's terminal prints an uptime in days, worked out when the site is built
+ * (Terminal.astro), so a build of a later day prints another number: the check failed at midnight
+ * on 17 December ("17 days" had become "18 days"). Each shot puts the capture day's line back.
+ */
+const CAPTURED = process.env.DAY_BASELINE_DATE || '2026-12-16T15:28:00+01:00';
+const UPTIME = (() => {
+  const days = Math.floor((new Date(CAPTURED).getTime() - new Date(site.careerStart).getTime()) / 86400000);
+  const years = Math.floor(days / 365), months = Math.floor((days % 365) / 30), rem = days - years * 365 - months * 30;
+  const parts = [];
+  if (years > 0) parts.push(`${years} year${years !== 1 ? 's' : ''}`);
+  if (months > 0) parts.push(`${months} month${months !== 1 ? 's' : ''}`);
+  if (rem > 0) parts.push(`${rem} day${rem !== 1 ? 's' : ''}`);
+  return `up ${parts.join(', ')}, 0 unplanned restarts`;
+})(); // fresh shots a pixel gets before it counts as moved (the header says why)
 const STUB = "window.turnstile={render:function(){return 'stub'},getResponse:function(){return ''},reset:function(){},remove:function(){}};if(window.onTurnstileLoad)window.onTurnstileLoad();";
 const HIDE = [
   'astro-dev-toolbar{display:none!important}',
@@ -46,6 +63,11 @@ async function shoot(page, path, width, height) {
   await page.setViewportSize({ width, height });
   await page.goto(`${BASE}${path}?t=2.4`, { waitUntil: 'load' });
   await page.addStyleTag({ content: HIDE });
+  await page.evaluate((line) => {
+    for (const el of document.querySelectorAll('main *')) {
+      if (el.childElementCount === 0 && /^up .*, 0 unplanned restarts$/.test(el.textContent.trim())) el.textContent = line;
+    }
+  }, UPTIME);
   await page.evaluate(() => document.fonts.ready);
   // lazy images load now, so the shot does not depend on what was near the viewport
   await page.evaluate(() => Promise.all([...document.images].map((img) => {
