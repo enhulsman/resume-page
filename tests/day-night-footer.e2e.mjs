@@ -6,7 +6,7 @@
 // canvases, the whole composite, waking from rest, every density); its ground (the stage's edge, no
 // edge, no ground of its own); still on request; loading late (not at first load, the context coming
 // and going, without an observer, nothing drawn at rest, without WebGL, the harness left behind); and
-// the choice and the look on an instant turn (group 8 adds the fade).
+// the choice and the painted look (the page fade is covered in day-night-slide.live.e2e.mjs).
 // Needs a running site:
 //   BASE=http://127.0.0.1:4323 node --test tests/day-night-footer.e2e.mjs
 //
@@ -17,16 +17,17 @@
 // (a ratio, reduced motion, forced colours, no WebGL, a dark device, storage that throws, the code
 // held back) opens its own context. Every wait is on state (load, fonts, `__toggle.ready`, frame
 // counts), never a fixed sleep.
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PNG } from 'playwright-core/lib/utilsBundle';
 import { chromium } from 'playwright';
 import { useBrowser, SWIFTSHADER } from './lib/browser.mjs';
+import { BASE, STUB, READY_MS, newContext as footerContext, load, frames, toBottom, ready, atFooter,
+  look, facts, box, knobCentre, rest, stepToggle, stepToRest, stepBy, sharedHome } from './lib/day-night-footer.mjs';
 import { withLook, turn } from './lib/look.mjs';
 import { footer } from '../src/config/home.ts';
 
-const BASE = process.env.BASE || 'http://localhost:4321';
 const FIX = new URL('./fixtures/toggle/', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('manifest.json', FIX), 'utf8'));
 const motion = JSON.parse(readFileSync(new URL('motion.json', FIX), 'utf8'));
@@ -35,126 +36,20 @@ const GROUND = { day: DAY, night: NIGHT };
 const RGB = { day: [238, 234, 227], night: [29, 27, 25] };
 const HEX = { day: '#EEEAE3', night: '#1D1B19' };
 const INK = { day: 'rgb(17, 17, 16)', night: 'rgb(238, 234, 227)' }; // --stone-ink
-const STILL = new Set(['/', '/projects']);
-const url = (path) => BASE + path + (STILL.has(path) ? '?t=2.4' : '');
 // the toggle's code: the entry module (dev: the file; build: its chunk), and every module it brings
 const ENTRY = /(\/day-night\/toggle\/toggle\.js|\/_astro\/toggle\.[\w-]+\.js)(\?.*)?$/;
 const CODE = /\/day-night\/toggle\/|\/_astro\/toggle\.[\w-]+\.js/;
-const STUB = "window.turnstile={render:function(){return 'stub'},getResponse:function(){return 'stub-token'},reset:function(){},remove:function(){}};if(window.onTurnstileLoad)window.onTurnstileLoad();";
 const FAR_STEP = 2; // src/scripts/day-night/toggle/rimfield.js FAR.step: the far glow, 2 CSS px a pixel
 
 const pw = useBrowser({ args: SWIFTSHADER });
 
 // ---------- helpers ----------
 
-async function newContext(options = {}) {
-  const context = await pw.newContext({ viewport: { width: 1440, height: 900 }, ...options });
-  await context.route('https://challenges.cloudflare.com/**', (r) => r.fulfill({ contentType: 'application/javascript', body: STUB }));
-  return context;
-}
-/** A page of `context` at `path`, loaded and its fonts ready, with its errors collected. */
-async function load(context, path, { page } = {}) {
-  page ??= await context.newPage();
-  const errors = page.__errors ?? [];
-  if (!page.__errors) {
-    page.__errors = errors;
-    page.on('pageerror', (e) => !/\/dev-toolbar\//.test(e.stack || '') && errors.push(String(e)));
-    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  }
-  await page.goto(url(path), { waitUntil: 'load' });
-  await page.evaluate(() => document.fonts.ready);
-  await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' });
-  return { page, errors };
-}
-const frames = (page, n = 2) => page.evaluate((n) => new Promise((done) => { const f = (k) => (k ? requestAnimationFrame(() => f(k - 1)) : done()); f(n); }), n);
-const toBottom = (page) => page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-const READY_MS = Number(process.env.TOGGLE_READY_MS) || 60000; // how long the toggle may take to mount and fade in
-const ready = (page) => page.waitForFunction(() => window.__toggle?.ready === true, null, { timeout: READY_MS });
-/** Scrolled to the bottom, the toggle mounted and faded in. */
-async function atFooter(page) {
-  await toBottom(page);
-  await ready(page);
-  await toBottom(page);
-  await frames(page, 2);
-}
-const look = (page) => page.evaluate(() => document.documentElement.getAttribute('data-look'));
-const facts = (page) => page.evaluate(() => ({
-  look: document.documentElement.getAttribute('data-look'),
-  ground: getComputedStyle(document.body).backgroundColor,
-  scheme: getComputedStyle(document.documentElement).colorScheme,
-  metas: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content),
-  stored: (() => { try { return localStorage.getItem('look'); } catch { return 'threw'; } })(),
-  checked: document.querySelector('[data-day-night] [role="switch"]').getAttribute('aria-checked'),
-  turning: document.documentElement.classList.contains('look-turning'),
-  state: window.__toggle?.state?.() ?? null,
-}));
-const box = (page, sel) => page.$eval(sel, (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; });
-const knobCentre = async (page) => { const b = await box(page, '.dn-knob'); return { x: Math.round(b.x + b.w / 2), y: Math.round(b.y + b.h / 2) }; };
-const rest = (page) => page.waitForFunction(() => window.__toggle.state().mode === 'rest', null, { timeout: 20000 });
-/** Drive the clock in the page, giving the browser a frame after every eight steps. */
-async function stepToggle({ ms, sampleLook = false }) {
-  const toggle = window.__toggle;
-  const untilRest = ms === undefined;
-  let { sim } = toggle.state();
-  const end = sim + (ms ?? 0);
-  const out = [];
-  // Match step(ms, 2)'s end check and final partial step.
-  for (let i = 0; untilRest ? i < 2500 : sim < end - 1e-9; i++) {
-    const [p] = toggle.step(untilRest ? 2 : Math.min(2, end - sim), 2);
-    sim = p.sim;
-    if (sampleLook) {
-      const look = document.documentElement.getAttribute('data-look');
-      const stored = localStorage.getItem('look');
-      if (untilRest) {
-        const checked = document.querySelector('[data-day-night] [role="switch"]').getAttribute('aria-checked');
-        out.push({ k: p.k, mode: p.mode, look, checked, stored });
-      } else {
-        out.push({ ...p, look, stored });
-      }
-    } else {
-      out.push(p);
-    }
-    if ((i + 1) % 8 === 0) await new Promise(requestAnimationFrame);
-    if (untilRest && p.mode === 'rest') return out;
-  }
-  if (untilRest) throw new Error('not at rest after 5 s');
-  return out;
-}
-const stepToRest = (page) => page.evaluate(stepToggle, { sampleLook: true });
-const stepBy = (page, ms) => page.evaluate(stepToggle, { ms, sampleLook: true });
+const newContext = (options) => footerContext(pw, options);
+const homeAt = sharedHome(pw);
 const decode = (buf) => PNG.sync.read(buf);
 const dataUrl = (s) => Buffer.from(s.slice(s.indexOf(',') + 1), 'base64');
 const at = (img, x, y) => { const i = (y * img.width + x) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2], img.data[i + 3]]; };
-
-// ---------- the shared homepage: 1440x900 at ratio 2, the toggle on a hand-driven clock ----------
-
-let home = null; // { context, page, errors }, opened on first use (the browser launches in useBrowser's own hook)
-async function openHome() {
-  if (home) return home;
-  const context = await pw.browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'light' });
-  const { page, errors } = await load(context, '/');
-  await atFooter(page);
-  await page.evaluate(() => window.__toggle.manual());
-  home = { context, page, errors };
-  return home;
-}
-after(async () => { await home?.context.close(); });
-
-/** The shared homepage by `l`, nothing stored, the toggle at rest, the pointer off it, the device light. */
-async function homeAt(l = 'day') {
-  const { page } = await openHome();
-  await page.mouse.move(5, 5);
-  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
-  await page.evaluate((l) => {
-    localStorage.removeItem('look');
-    window.__look.set(l);
-    window.__toggle.manual();
-    window.__toggle.rest(l);
-    document.activeElement?.blur?.();
-  }, l);
-  await frames(page, 2);
-  return page;
-}
 
 // =====================================================================================================
 // Placement and the switch
@@ -1286,7 +1181,7 @@ async function stillFlip() {
   await page.locator('.dn-knob').click();
   const f = await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r({
     look: document.documentElement.getAttribute('data-look'), ground: getComputedStyle(document.body).backgroundColor,
-    turning: document.documentElement.classList.contains('look-turning'), state: window.__toggle.state(),
+    slide: window.__look.slide, state: window.__toggle.state(),
   }))));
   animations.push(await anims());
   const b1 = await shot(); await frames(page, 30); const b2 = await shot();
@@ -1295,12 +1190,12 @@ async function stillFlip() {
   return { before: a1.equals(a2), after: b1.equals(b2), f, counts: animations.map((list) => list.length), animations, starts, errors };
 }
 
-test('A still flip: reduced motion, the footer still before and after, the look at once, no turning class, the toggle at rest in night', async () => {
+test('A still flip: reduced motion, the footer still before and after, the look at once, no fade, the toggle at rest in night', async () => {
   const { before, after, f, errors } = await stillFlip();
   assert.ok(before, 'still before the click');
   assert.equal(f.look, 'night');
   assert.equal(f.ground, NIGHT);
-  assert.equal(f.turning, false, 'no turning class');
+  assert.equal(f.slide, null, 'no fade');
   assert.equal(f.state.mode, 'rest');
   assert.equal(f.state.theme, 'night');
   assert.ok(after, 'still after the click');
@@ -1511,7 +1406,7 @@ test('The harness stayed behind (the page): no video and none of the study\'s co
 });
 
 // =====================================================================================================
-// The choice and the look (an instant turn until group 8 adds the fade)
+// The choice and the look
 
 test('The stored value after a flip: night stored and shown, and in force on the next pages, also after the device changes', async () => {
   const context = await newContext({ colorScheme: 'light' });
@@ -1575,110 +1470,4 @@ test('After a flip: both theme-color metas carry the night ground and the root\'
   assert.deepEqual(f.metas, [HEX.night, HEX.night]);
   assert.equal(f.scheme, 'dark');
   assert.equal(f.look, 'night');
-});
-
-/** Press the knob at its centre; returns the pointer's x and y. */
-async function press(page) {
-  const c = await knobCentre(page);
-  await page.mouse.move(c.x, c.y);
-  await page.mouse.down();
-  return c;
-}
-
-test('A slow drag across the middle and back: the page turns at each crossing, nothing stored while held, day again at rest', async () => {
-  const page = await homeAt('day');
-  const c = await press(page);
-  let dx = 0, p = null;
-  while (dx < 142) { dx += 3; await page.mouse.move(c.x - dx, c.y); [p] = await stepBy(page, 16).then((a) => a.slice(-1)); if (p.k > 0.5) break; }
-  assert.ok(p.k > 0.5, 'past the middle');
-  assert.equal(p.look, 'night', 'night after the first crossing');
-  assert.equal(p.stored, null, 'nothing stored while held');
-  while (dx > 0) { dx -= 3; await page.mouse.move(c.x - dx, c.y); [p] = await stepBy(page, 16).then((a) => a.slice(-1)); if (p.k < 0.5) break; }
-  assert.ok(p.k < 0.5, 'back short of the middle');
-  assert.equal(p.look, 'day', 'day after the second crossing');
-  assert.equal(p.stored, null);
-  await page.mouse.up();
-  const end = (await stepToRest(page)).at(-1);
-  assert.deepEqual([end.look, end.checked, end.stored], ['day', 'false', null]);
-});
-
-test('Released short of the middle: dragged to 40% and let go, the look never left day and nothing is stored', async () => {
-  const page = await homeAt('day');
-  await page.evaluate(() => { window.__looks = []; new MutationObserver(() => window.__looks.push(document.documentElement.getAttribute('data-look'))).observe(document.documentElement, { attributes: true, attributeFilter: ['data-look'] }); });
-  const c = await press(page);
-  for (let x = 3; x <= 57; x += 3) { await page.mouse.move(c.x - x, c.y); await stepBy(page, 16); }
-  await page.mouse.up();
-  const steps = await stepToRest(page);
-  const end = steps.at(-1);
-  assert.ok(steps.every((s) => s.look === 'day' && s.checked === 'false' && s.stored === null), 'day, unchecked and nothing stored at every step');
-  assert.deepEqual([end.look, end.checked, end.stored], ['day', 'false', null]);
-  assert.ok((await page.evaluate(() => window.__looks)).every((l) => l === 'day'), 'data-look never left day');
-});
-
-test('Released past the middle: dragged fast to 60%, night from the step where k passes 0.5, chosen and stored at the release', async () => {
-  const page = await homeAt('day');
-  const c = await press(page);
-  const seen = [];
-  for (let x = 17; x <= 85; x += 17) { await page.mouse.move(c.x - x, c.y); seen.push(...await stepBy(page, 8)); }
-  await page.mouse.up();
-  const atRelease = await facts(page);
-  assert.equal(atRelease.checked, 'true', 'chosen at the release');
-  assert.equal(atRelease.stored, 'night', 'stored at the release');
-  const steps = [...seen, ...await stepToRest(page)];
-  const i = steps.findIndex((s) => s.k > 0.5 && (s.mode === 'drag' || s.mode !== 'rest'));
-  assert.ok(i > 0, 'k passes 0.5');
-  assert.equal(steps[i].look, 'night', `night in the step where k passes 0.5 (${steps[i].k})`);
-  assert.equal(steps[i - 1].look, 'day', 'day the step before');
-  const end = steps.at(-1);
-  assert.deepEqual([end.look, end.checked, end.stored], ['night', 'true', 'night']);
-});
-
-test('Caught mid-flight: clicked, grabbed at 150 ms and let go short of the middle, day again when k passes 0.5 downward', async () => {
-  const page = await homeAt('day');
-  await page.locator('.dn-knob').click();
-  await page.mouse.move(5, 5);
-  const fly = await stepBy(page, 150);
-  assert.equal(fly.at(-1).look, 'night', 'the site has turned to night by 150 ms');
-  const c = await press(page);
-  const t = await box(page, '.dn-track');
-  await page.mouse.move(t.x + t.w / 2 + 30, c.y); // back toward day, short of the middle
-  await page.mouse.up();
-  const steps = await stepToRest(page);
-  const i = steps.findIndex((s) => s.look === 'day');
-  assert.ok(i >= 0, 'the site returns to day');
-  assert.ok(steps[i].k < 0.5 || steps[i].mode === 'rest', `in the step where k passes 0.5 (${steps[i].k})`);
-  if (i > 0) assert.ok(steps[i - 1].k >= 0.5 || steps[i - 1].look === 'night');
-  const end = steps.at(-1);
-  assert.deepEqual([end.look, end.checked, end.stored], ['day', 'false', 'day']);
-});
-
-test('A second click mid-flight: clicked, clicked again at 150 ms, day at rest, unchecked and day stored', async () => {
-  const page = await homeAt('day');
-  await page.locator('.dn-knob').click();
-  await page.mouse.move(5, 5);
-  await stepBy(page, 150);
-  const c = await knobCentre(page);
-  await page.mouse.click(c.x, c.y);
-  await page.mouse.move(5, 5);
-  const end = (await stepToRest(page)).at(-1);
-  assert.deepEqual([end.look, end.checked, end.stored], ['day', 'false', 'day']);
-});
-
-test('A change from outside ends a drag: the device turns dark while the knob is held, rest in night, the release does nothing', async () => {
-  const page = await homeAt('day');
-  const c = await press(page);
-  for (let x = 4; x <= 47; x += 4) { await page.mouse.move(c.x - x, c.y); await stepBy(page, 16); }
-  assert.equal((await facts(page)).state.mode, 'drag');
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await page.waitForFunction(() => document.documentElement.getAttribute('data-look') === 'night');
-  let f = await facts(page);
-  assert.equal(f.state.mode, 'rest');
-  assert.equal(f.state.theme, 'night');
-  await page.mouse.up();
-  await stepBy(page, 50);
-  f = await facts(page);
-  assert.deepEqual([f.look, f.state.mode, f.state.theme, f.stored], ['night', 'rest', 'night', null]);
-  await page.emulateMedia({ colorScheme: 'light' });
-  await page.waitForFunction(() => document.documentElement.getAttribute('data-look') === 'day');
-  assert.deepEqual(home.errors, []);
 });

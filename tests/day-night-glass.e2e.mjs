@@ -320,6 +320,70 @@ test('The look changes while the loop is held (reduced motion): one frame replac
   a.forEach((x, i) => assert.equal(x, b[i], `card ${i + 1} moved`));
 });
 
+// ---------- redraw after context restoration and resize ----------
+
+test('A lost glass context restores the new look on the same canvas', async () => {
+  const { page } = await pageFor('restore-glass', '/projects?t=2.4', { init: [() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    const contexts = window.__testContexts = new Set();
+    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+      const ctx = original.call(this, kind, ...args);
+      if ((kind === 'webgl' || kind === 'webgl2') && ctx) contexts.add(ctx);
+      return ctx;
+    };
+  }] });
+  const canvas = page.locator(`${PC} .pc-left canvas`).first();
+  const pixels = () => canvas.evaluate((el) => el.toDataURL());
+  const day = await pixels();
+  await turn(page, 'night');
+  const night = await pixels();
+  assert.notEqual(night, day);
+  await turn(page, 'day');
+
+  const contexts = await page.evaluate(() => new Promise((resolve) => {
+    const gl = [...window.__testContexts].find((ctx) => ctx instanceof WebGL2RenderingContext);
+    const extension = gl.getExtension('WEBGL_lose_context');
+    window.__testLoss = { extension, canvas: gl.canvas };
+    gl.canvas.addEventListener('webglcontextlost', () => resolve(window.__testContexts.size), { once: true });
+    extension.loseContext();
+  }));
+  await turn(page, 'night');
+  await glassLook(page, 'night');
+  assert.equal(await pixels(), day, 'the copied canvas kept its last frame during context loss');
+  await page.evaluate(() => new Promise((resolve) => {
+    const { extension, canvas } = window.__testLoss;
+    canvas.addEventListener('webglcontextrestored', resolve, { once: true });
+    extension.restoreContext();
+  }));
+  assert.equal(await pixels(), night);
+  assert.equal(await page.evaluate(() => window.__testContexts.size), contexts);
+});
+
+test('Resizing one held pane redraws only that pane from the new look', async () => {
+  const { page } = await pageFor('resize-glass', '/projects?t=2.4');
+  // (The old cross-over mixed two frames and had to keep each edge pixel's coverage; a plain redraw
+  // mixes nothing, and no pane on /projects has a partly covered pixel, so that check went with it.)
+  const pane = page.locator(`${PC} .pc-left:visible`).first();
+  await turn(page, 'night');
+  await glassLook(page, 'night');
+  await frames(page, 2);
+  const read = () => pane.evaluate((el, selector) => {
+    const canvas = el.querySelector('canvas');
+    const index = [...document.querySelectorAll(selector)].indexOf(el);
+    return { index, width: canvas.width, draws: window.__glass.draws, image: canvas.toDataURL() };
+  }, PANES);
+  const before = await read();
+  await pane.evaluate((el) => { el.style.width = '40%'; });
+  await frames(page, 3);
+  const resized = await read();
+  assert.notEqual(resized.width, before.width);
+  assert.ok(resized.index >= 0);
+  assert.deepEqual(resized.draws.map((n, i) => n - before.draws[i]),
+    before.draws.map((_, i) => Number(i === resized.index)));
+  await page.evaluate(() => window.__glass.at(2.4));
+  assert.equal((await read()).image, resized.image, 'resize used the night set at the held time');
+});
+
 // ---------- glass-material "Panes off screen" ----------
 
 test('Panes off screen: the hero scrolled away, the look set to night, every hero pane drawn while away and dark in the first shot back', async () => {

@@ -7,11 +7,9 @@
 // beside this file, untouched; this file is main.js with its harness left behind (no reference video, no speed,
 // pause, step, auto or flip controls, no readout) and with what the site needs:
 //
-// - mount(root, { look, onChoose, onTurn }) and dispose(). root is the footer's [data-day-night]; its button is the
-//   knob, kept (focus is not lost); the canvases are added (aria-hidden). onChoose(look) is called where main.js set
-//   aria-checked (a click or key at once; after a drag on release, only when it lands on the other look); onTurn(look)
-//   when the page should show that look: 76 ms into a timed switch from rest (TIMING.theme.start), otherwise each
-//   time the toggle's colour passes its midpoint. A `lookchange` whose source is not `switch` puts it at rest.
+// - mount(root, { look, onChoose, onTurn, onSlide }) and dispose(). The root is [data-day-night] and its button
+//   is the knob. onChoose reports a committed choice. onSlide reports the knob's position for the page fade.
+//   onTurn reports when the look changes without a fade. A lookchange from outside the switch puts it at rest.
 // - The loop stops at rest and wakes on a press, a key or a look change; the first frame after waking advances the
 //   clock by one frame, not by the time it slept. The draw key holds the stage's place in the document, so a
 //   scroll draws nothing; the track is aligned to the device grid again on resize, a new pixel ratio and fonts.
@@ -447,8 +445,8 @@ function knobBox(t) {
 const slideBox = (t) => (tr ? slideOf(t, tr, GEO) : { left: X[theme], w: KNOB, h: KNOB, top: TOP });
 
 // ---- the page's look (design decision 9) ----
-// The look the toggle's colour stands for: in a timed switch from rest the page turns at TIMING.theme.start, so the
-// site's fade and the toggle's own page colour run side by side; otherwise the side of its colour's midpoint.
+// The page blends by knob position through onSlide. For a page that changes in one step, onTurn
+// reports TIMING.theme.start on a timed switch from rest and the colour's midpoint otherwise.
 function lookShown() {
   if (tr && tr.timed) return sim - tr.t0 >= TIMING.theme.start ? tr.to : tr.from;
   const V = view();
@@ -769,6 +767,7 @@ function flip() {
   callbacks.onChoose(to);
   shown = to;
   callbacks.onTurn(to);
+  reportSlide(); // the knob stands at the other end at once, and the page with it
   render();
 }
 
@@ -779,6 +778,14 @@ function onDown(e) {
   knob.setPointerCapture(e.pointerId);
   press = { x: e.clientX, moved: false, t: sim };
   wake();
+}
+// While the page's fade runs (a view transition, look.js) the browser hits nothing under its pictures: every press
+// lands on the root. One at the knob's place is the knob's, so a second click or a grab mid-flight still works.
+function onRootDown(e) {
+  if (e.target !== document.documentElement || !knob) return;
+  const r = knob.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+  onDown(e);
 }
 function onMove(e) {
   if (!press || stillMode) return; // still: the knob does not follow the pointer
@@ -872,7 +879,8 @@ const on = (target, type, fn, opts) => { target.addEventListener(type, fn, opts)
 
 /**
  * Mount the toggle on `el` (the footer's [data-day-night], holding .dn-stage > .dn-track > button.dn-knob) at rest in
- * `look`. onChoose(look): the visitor's choice changed. onTurn(look): the page should show `look` now.
+ * `look`. onChoose(look) reports a choice. onSlide(n, { held, moving }) reports the knob's position for the
+ * page fade. onTurn(look) reports when to change the look if the page flips in one step.
  * Returns { dispose, release, restore }: release() gives the WebGL context up (the canvases keep their frame),
  * restore() makes a new one.
  */
@@ -904,6 +912,7 @@ export function mount(el, { look = 'day', onChoose = () => {}, onTurn = () => {}
   frames = 0; draws = 0; frameKey = ''; pageKey = ''; stale = false;
 
   on(knob, 'pointerdown', onDown);
+  on(document.documentElement, 'pointerdown', onRootDown);
   on(knob, 'pointermove', onMove);
   on(knob, 'pointerup', endPress);
   on(knob, 'pointercancel', onCancel);

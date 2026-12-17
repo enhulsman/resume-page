@@ -269,7 +269,3 @@ test('The dials stay in their bounds: the night glass bodies within their ceilin
   assert.equal(Number(night['--grain']), 0.08);
   assert.equal(Number(day['--grain']), 0.55);
 });
-
-test('One clock: --look-turn is 118ms, once, in the day block', () => {
-  assert.equal(day['--look-turn'], '118ms');
-});

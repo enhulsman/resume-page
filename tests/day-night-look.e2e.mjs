@@ -370,13 +370,14 @@ test('window.__look: get, set without storing (source test), and the lookchange 
   const { page } = await load(context, '/blog');
   await page.evaluate(() => { window.__changes = []; document.addEventListener('lookchange', (e) => window.__changes.push(e.detail)); });
   assert.equal(await page.evaluate(() => window.__look.get()), 'day');
-  assert.equal(await page.evaluate(() => window.__look.slow), false);
+  assert.deepEqual(await page.evaluate(() => Object.keys(window.__look).sort()), ['get', 'set', 'slide']);
+  assert.equal(await page.evaluate(() => window.__look.slide), null);
   await turn(page, 'night');
   const s = await state(page);
   assert.deepEqual([s.look, s.checked, s.stored], ['night', 'true', null]);
   assert.deepEqual(s.metas, [HEX.night, HEX.night]);
   assert.equal(await page.evaluate(() => window.__look.get()), 'night');
-  assert.deepEqual(await page.evaluate(() => window.__changes), [{ look: 'night', turn: false, source: 'test' }]);
+  assert.deepEqual(await page.evaluate(() => window.__changes), [{ look: 'night', source: 'test' }]);
   await assert.rejects(page.evaluate(() => window.__look.set('dark')), /look/);
 });
 
