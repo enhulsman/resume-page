@@ -249,10 +249,10 @@ Owns: `tests/day-night-glass.e2e.mjs`, `tests/day-night-look.e2e.mjs` (the two s
 
 Owns: nothing new; changes Ezra asks for go to the group that owns the file, tests first.
 
-- [ ] 10.1 `/verify-visual` by day and by night at 390x844 and 1440x900 on `/`, `/projects`, `/projects/Henk`, `/blog`, `/blog/henk-watchdog`, `/resume`, `/contact`: each still set beside its picture (`01`, `02`, `03`, `04`, `05`, `07`)
-- [ ] 10.2 The toggle at device pixel ratios 1, 1.5, 2, 2.625 and 3, at rest in both looks and mid-flip, beside the study at the same moments; once in forced-colours mode
-- [ ] 10.3 Show Ezra: the window glows' night tunes and anything else that moved from the pictures for contrast (4.6); the six lights' night tunes (5.4); the toggle's day glow on stone; the switch's name in place
-- [ ] 10.4 Run all test commands
+- [x] 10.1 `/verify-visual` by day and by night at 390x844 and 1440x900 on `/`, `/projects`, `/projects/Henk`, `/blog`, `/blog/henk-watchdog`, `/resume`, `/contact`: each still set beside its picture (`01`, `02`, `03`, `04`, `05`, `07`) Done 17 December 2026 on `d723afa`: 56 stills (top and footer of each page, both looks, both sizes), no page errors; night matches `02` and `03`, the footer placements `04` (2) and `07` (1). The strip of plain ground right of the toggle's light in headless shots is the reserved scrollbar gutter (`scrollbar-gutter: stable`, scrollbars hidden), not a clipped canvas on a real screen.
+- [x] 10.2 The toggle at device pixel ratios 1, 1.5, 2, 2.625 and 3, at rest in both looks and mid-flip, beside the study at the same moments; once in forced-colours mode Done 17 December 2026: at rest in both looks and held at half way (share 0.5) at all five ratios, same drawing at each; forced colours by day and by night, boundary and focus ring in system colours. Seen and passed to Ezra: a 3-level darker seam in the night page light, straight above the knob's centre; removed on his word in `bba7b71` (18 December 2026), the row of pixels across it flat in a browser afterwards.
+- [x] 10.3 Show Ezra: the window glows' night tunes and anything else that moved from the pictures for contrast (4.6); the six lights' night tunes (5.4); the toggle's day glow on stone; the switch's name in place Shown 17 and 18 December 2026 (the preview and the stills of 10.1 and 10.2). Ezra: "Looks good! Yeah get rid of the crease".
+- [x] 10.4 Run all test commands On `bba7b71`, 18 December 2026: unit 652 of 652. Browser: 496 pass, 5 skipped (the day baselines, run apart), 1 fail under four at a time ("Late, so the still", the toggle's code not requested within 30 s; passes alone in 2 s, as before); live 33 of 33. Day baselines alone: 4 pass; `/projects` at 1440x900 still 204 pixels up to 3 levels off (tolerance 2), in every run alone, while it passed inside a full run under load where `/` then failed: the comparison depends on load, cause not found, reference left as it is.
 
 ## 11. Documents (main checkout, port 4321)
 
@@ -268,7 +268,7 @@ Owns: `README.md`, `design-brief.md`, `design-tokens.json`, `tests/day-night-doc
 
 Owns: `openspec/` through the CLI only.
 
-- [ ] 12.1 `openspec validate day-night --strict`; then `openspec archive day-night --yes` on the branch (it merges the deltas into `openspec/specs/`; no hand edits, no second sync); commit
-- [ ] 12.2 Before the pull request: `adversarial-review --base main` through the Codex companion, focus on the boot script, storage and the WebGL context's release; report what it found and what was done with it
+- [x] 12.1 `openspec validate day-night --strict`; then `openspec archive day-night --yes` on the branch (it merges the deltas into `openspec/specs/`; no hand edits, no second sync); commit Validated and archived on 18 December 2026.
+- [x] 12.2 Before the pull request: `adversarial-review --base main` through the Codex companion, focus on the boot script, storage and the WebGL context's release; report what it found and what was done with it Done 17 December 2026 on `d723afa`: four medium findings, all fixed tests-first in `42707f6` (a look changed in another tab between the head script and the listeners; a lost context restored beside its replacement; a failed reacquisition retried every frame; a cancelled press or drag choosing a look). Ten unit tests (`tests/day-night-toggle-runtime.test.mjs`, two in `day-night-look.test.mjs`); cancel and context loss also checked in a browser on the built site.
 - [ ] 12.3 Open the pull request only on Ezra's word; nothing is pushed or merged without it (every push to `main` deploys)
 - [ ] 12.4 After it ships, in the reference library (another repository): `items/threads-02-Dfc8MwfgnRD/item.json` gets `"status": "used"`, this site in `used_by`, and a `status_evidence` line naming the merged pull request
