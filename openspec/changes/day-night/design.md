@@ -335,7 +335,10 @@ base colour, a slight gradient, a near glow that turns with the light round the 
 broad fixed glow. On the site the stage paints no ground. A new fragment shader in `toggle.js`
 (with a per-pixel twin for the no-WebGL path) takes only the near glow from `page.js`
 (`pageColorWith` with `c0`, `gx`, `gy` and the second glow zeroed; a unit test holds the two
-equal to 1e-6), multiplies it by a fade that is 1 within 60 px of the track and 0 at the stage's
+equal to 1e-6 outside 20 degrees of the direction straight opposite the light). There the
+study's fitted fall drops to nothing in a needle, a seam above the knob by night, so the site
+carries the fall on along its own tangent (`SEAM`; Ezra's decision of 18 December 2026). It
+multiplies the glow by a fade that is 1 within 60 px of the track and 0 at the stage's
 edge, adds it to the look's `GROUND` (mixed day to night by the toggle's own `themeK` with the
 study's `pageMix`), and writes the pixel as the premultiplied colour with the least alpha that
 gives that result over the ground. Where the glow is nothing the alpha is 0 and the site shows

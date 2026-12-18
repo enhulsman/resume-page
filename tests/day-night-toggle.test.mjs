@@ -395,10 +395,22 @@ describe('The page light is the study\'s near glow', () => {
   const load = () => import('../src/scripts/day-night/toggle/toggle.js');
   const study = () => import('../src/scripts/day-night/toggle/page.js');
 
-  test('pageGlow equals pageColorWith with the base colour, the gradient and the second glow set to zero, within 1e-6', async () => {
-    const { pageGlow, STAGE } = await load();
+  // The share u = (1 + cos) / 2 of the way round from straight opposite the light (0) to the light's own side (1).
+  const turnShare = (PAGE, look, x, y, kx, ky, ang) => {
+    const g = PAGE[look].glows[0];
+    const d = ((ang - PAGE.restAngle[look]) * Math.PI) / 180;
+    const dx = x - kx, dy = y - ky;
+    const xl = dx * Math.cos(d) - dy * Math.sin(d), yl = dx * Math.sin(d) + dy * Math.cos(d);
+    const rr = Math.hypot(xl, yl), oo = Math.hypot(g.ox, g.oy);
+    return rr > 0 && oo > 0 ? (1 + (xl * g.ox + yl * g.oy) / (rr * oo)) / 2 : 1;
+  };
+
+  test('pageGlow equals pageColorWith with the base colour, the gradient and the second glow set to zero, within 1e-6, outside the seam', async () => {
+    const { pageGlow, STAGE, SEAM } = await load();
     const { PAGE, pageColorWith } = await study();
-    let n = 0, worst = 0;
+    assert.equal(SEAM.deg, 20);
+    assert.ok(Math.abs(SEAM.u - (1 + Math.cos((160 * Math.PI) / 180)) / 2) < 1e-12);
+    let n = 0, worst = 0, skipped = 0;
     for (const look of ['day', 'night']) {
       const q = { ...PAGE[look], c0: [0, 0, 0], gx: [0, 0, 0], gy: [0, 0, 0], glows: [PAGE[look].glows[0], { ...PAGE[look].glows[1], col: [0, 0, 0] }] };
       for (const knobX of [9, 80, 151]) { // the knob at night's rest, mid-track and day's rest (track px)
@@ -406,6 +418,8 @@ describe('The page light is the study\'s near glow', () => {
         for (const ang of [PAGE.restAngle[look], 0, 85.4, 140, 266.1, 300, 445.4]) {
           for (let X = 0; X <= STAGE.w; X += 7.5) {
             for (let Y = 0; Y <= STAGE.h; Y += 7.5) {
+              // within 20 degrees of straight opposite the light a fall (am) is smoothed: the tests below
+              if (PAGE[look].glows[0].am > 0 && turnShare(PAGE, look, 2 * X, 2 * Y, kx, ky, ang) < SEAM.u) { skipped++; continue; }
               const a = pageGlow(look, 2 * X, 2 * Y, kx, ky, ang), b = pageColorWith(q, look, 2 * X, 2 * Y, kx, ky, ang);
               for (let c = 0; c < 3; c++) { const d = Math.abs(a[c] - b[c]); if (d > worst) worst = d; }
               n++;
@@ -415,7 +429,60 @@ describe('The page light is the study\'s near glow', () => {
       }
     }
     assert.ok(n > 30000, `${n} points`);
+    assert.ok(skipped < n / 6, `${skipped} points in the seam, ${n} outside`);
     assert.ok(worst <= 1e-6, `largest difference ${worst}`);
+  });
+
+  // The study's fit lets the night glow fall to nothing in a needle straight opposite the light: by night at rest a
+  // seam above the knob, 3 levels darker than the light either side (seen by Ezra, 18 December 2026: "get rid of the crease").
+  const ring = (PAGE, look, ang, r, deg) => {
+    const g = PAGE[look].glows[0];
+    const d = ((ang - PAGE.restAngle[look]) * Math.PI) / 180;
+    const t = Math.atan2(-g.oy, -g.ox) + (deg * Math.PI) / 180; // opposite the light, in the light's own frame
+    const xl = r * Math.cos(t), yl = r * Math.sin(t);
+    return [xl * Math.cos(d) + yl * Math.sin(d), -xl * Math.sin(d) + yl * Math.cos(d)]; // back to the stage
+  };
+
+  test('no seam opposite the light: across that line the night glow is lit and moves by under 2 % a quarter degree', async () => {
+    const { pageGlow, STAGE } = await load();
+    const { PAGE } = await study();
+    assert.ok(PAGE.night.glows[0].am > 0, 'the night glow falls away from the light');
+    const kx = 2 * (STAGE.track.x + 9 + 135 / 2), ky = 2 * (STAGE.track.y + 8.5 + 135 / 2);
+    for (const ang of [PAGE.restAngle.night, 0, 140, 300]) {
+      for (const r of [60, 120, 180, 240, 320]) { // video px from the knob's centre
+        const at = (deg) => { const [dx, dy] = ring(PAGE, 'night', ang, r, deg); return pageGlow('night', kx + dx, ky + dy, kx, ky, ang)[2]; };
+        const side = at(3);
+        assert.ok(side > 0);
+        assert.ok(at(0) > 0.9 * side, `angle ${ang}, ${r} px: ${at(0)} on the line, ${side} at 3 degrees`);
+        for (let deg = -3; deg < 3; deg += 0.25) {
+          assert.ok(Math.abs(at(deg + 0.25) - at(deg)) <= 0.02 * side, `angle ${ang}, ${r} px, ${deg} degrees`);
+        }
+      }
+    }
+  });
+
+  test('the smoothed fall meets the study\'s at 20 degrees from that line, in value and in slope, and never rises toward it', async () => {
+    const { pageGlow, STAGE, SEAM } = await load();
+    const { PAGE, pageColorWith } = await study();
+    const q = { ...PAGE.night, c0: [0, 0, 0], gx: [0, 0, 0], gy: [0, 0, 0], glows: [PAGE.night.glows[0], { ...PAGE.night.glows[1], col: [0, 0, 0] }] };
+    const kx = 2 * (STAGE.track.x + 9 + 135 / 2), ky = 2 * (STAGE.track.y + 8.5 + 135 / 2);
+    const ang = PAGE.restAngle.night, e = 0.01;
+    for (const r of [60, 180, 320]) {
+      const site = (deg) => { const [dx, dy] = ring(PAGE, 'night', ang, r, deg); return pageGlow('night', kx + dx, ky + dy, kx, ky, ang)[2]; };
+      const theirs = (deg) => { const [dx, dy] = ring(PAGE, 'night', ang, r, deg); return pageColorWith(q, 'night', kx + dx, ky + dy, kx, ky, ang)[2]; };
+      for (const sign of [-1, 1]) {
+        const edge = sign * SEAM.deg;
+        assert.ok(Math.abs(site(edge + sign * e) - theirs(edge + sign * e)) <= 1e-6, 'outside: the study');
+        assert.ok(Math.abs(site(edge - sign * e) - theirs(edge - sign * e)) <= 1e-4 * theirs(edge), `value at ${edge} degrees, ${r} px`);
+        const slopeIn = (site(edge - sign * e) - site(edge - 2 * sign * e)) / e, slopeOut = (theirs(edge + 2 * sign * e) - theirs(edge + sign * e)) / e;
+        assert.ok(Math.abs(slopeIn - slopeOut) <= 0.02 * Math.abs(slopeOut), `slope at ${edge} degrees, ${r} px: ${slopeIn} inside, ${slopeOut} outside`);
+        // the fall itself (the glow divided by the study's own, whose fall is known) never rises toward the line
+        for (let deg = SEAM.deg; deg > 0.5; deg -= 0.5) {
+          const fall = (x) => site(sign * x) / theirs(sign * x) * (((1 + Math.cos(((180 - x) * Math.PI) / 180)) / 2) ** PAGE.night.glows[0].am);
+          assert.ok(fall(deg - 0.5) <= fall(deg) + 1e-9, `${sign * deg} degrees, ${r} px`);
+        }
+      }
+    }
   });
 
   test('the fade is 1 within 60 px of the track, 0 at the stage\'s edge, and never rises going outward', async () => {

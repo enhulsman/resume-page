@@ -66,13 +66,19 @@ export const STAGE = { w: TRACK_W + 240, h: TRACK_H + 240, track: { x: 120, y: 1
 const TRACK_BOX = { x: STAGE.track.x, y: STAGE.track.y, w: TRACK_W, h: TRACK_H, r: TRACK_R };
 /** The page light's fade (CSS px from the track's outline): whole within `full`, nothing from `end` on (the stage's edge is 120). */
 export const FADE = { full: 60, end: 116 };
+/**
+ * The study's fit lets the night glow fall to nothing in a needle straight opposite the light: a seam above the knob
+ * at rest. Within `deg` degrees of that line (u = (1 + cos) / 2 below `u`) the fall carries on along its own tangent.
+ */
+export const SEAM = { deg: 20, u: (1 + Math.cos((160 * Math.PI) / 180)) / 2 };
 const LOOKS = ['day', 'night'];
 const other = (look) => (look === 'day' ? 'night' : 'day');
 
 // ---------------------------------------------------------------------------------------------
-// The page light (design decision 7): the study's near glow (page.js pageColorWith, glow 0) and nothing else.
+// The page light (design decision 7): the study's near glow (page.js pageColorWith, glow 0) and nothing else, but for
+// its fall within SEAM.deg of straight opposite the light, which carries on along its tangent (no seam).
 
-/** The near glow at (x, y), video px in the stage (CSS px x 2), the knob centre at (kx, ky): pageColorWith's first glow. */
+/** The near glow at (x, y), video px in the stage (CSS px x 2), the knob centre at (kx, ky): pageColorWith's first glow (SEAM aside). */
 export function pageGlow(look, x, y, kx, ky, ang) {
   const g = PAGE[look].glows[0];
   const d = ((ang - PAGE.restAngle[look]) * Math.PI) / 180;
@@ -84,7 +90,8 @@ export function pageGlow(look, x, y, kx, ky, ang) {
   if (g.am > 0) {
     const rr = Math.hypot(xl, yl), oo = Math.hypot(g.ox, g.oy);
     const c = rr > 0 && oo > 0 ? (xl * g.ox + yl * g.oy) / (rr * oo) : 1;
-    f *= ((1 + c) / 2) ** g.am;
+    const u = (1 + c) / 2;
+    f *= u >= SEAM.u ? u ** g.am : SEAM.u ** g.am * (1 + g.am * (u / SEAM.u - 1));
   }
   return [f * g.col[0], f * g.col[1], f * g.col[2]];
 }
@@ -143,7 +150,7 @@ function drawPageLight(ctx, W, H, dpr, o, s) {
 
 const lookVec = (look) => {
   const g = PAGE[look].glows[0];
-  return [g.ox, g.oy, g.sx, g.sy, g.pw, ...g.col, g.am ?? 0, PAGE.restAngle[look], 0, 0, ...GROUND[look], 0];
+  return [g.ox, g.oy, g.sx, g.sy, g.pw, ...g.col, g.am ?? 0, PAGE.restAngle[look], SEAM.u, 0, ...GROUND[look], 0];
 };
 function pageLightUniforms(s, dpr, H, o) {
   return {
@@ -157,7 +164,7 @@ function pageLightUniforms(s, dpr, H, o) {
 // pageGlow, pageFade, pageMix (src/color.js mixRgb) and pageLight as a fragment shader; same pixel grid and rounding
 // as drawPageLight (putImageData: 8-bit straight colour and alpha, then premultiplied).
 export const PAGE_LIGHT_FRAG = `precision highp float;
-uniform vec4 uA[4]; // source look: glow (ox, oy, sx, sy), (pw, col), (am, rest angle, 0, 0), ground (0..255, 0)
+uniform vec4 uA[4]; // source look: glow (ox, oy, sx, sy), (pw, col), (am, rest angle, seam u, 0), ground (0..255, 0)
 uniform vec4 uB[4]; // destination look, same layout
 uniform vec4 uS;    // knob centre x, y (video px, stage), light angle (deg), k
 uniform vec4 uT;    // desat, dpr, canvas height (device px), 0
@@ -175,7 +182,8 @@ vec3 glow(vec4 g0, vec4 g1, vec4 g2, float x, float y) {
   if (g2.x > 0.0) {
     float rr = length(vec2(xl, yl)), oo = length(g0.xy);
     float c = rr > 0.0 && oo > 0.0 ? (xl * g0.x + yl * g0.y) / (rr * oo) : 1.0;
-    f *= pow(max((1.0 + c) / 2.0, 0.0), g2.x);
+    float u = max((1.0 + c) / 2.0, 0.0);
+    f *= u >= g2.z ? pow(u, g2.x) : pow(g2.z, g2.x) * (1.0 + g2.x * (u / g2.z - 1.0));
   }
   return f * g1.yzw;
 }
