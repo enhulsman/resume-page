@@ -328,9 +328,13 @@ async function until(page, fn, { timeout = 60000, every = 500, budget = 0, messa
     await new Promise((r) => setTimeout(r, 50)); // the poll's interval, not a wait for anything to happen
   }
 }
-/** The page's clock paused now (it ran with real time through the load). */
+/**
+ * The page's clock paused now (it ran with real time through the load), past the idle request for the code.
+ * On a busy machine Playwright's clock (1.55) can step back while it fires overdue timers during the load (up
+ * to 2 s seen, 2026-12-18), leaving that request (at most 50 ms after it was asked for) ahead of Date.now().
+ */
 async function pause(page) {
-  const now = await page.evaluate(() => Date.now());
+  const now = await page.evaluate(() => Math.max(Date.now(), ...(window.__dnIdle?.scheduled ?? [])));
   await page.clock.pauseAt(now + 500); // ahead of the time that passes before the call lands; the page is at the top
 }
 /**
@@ -396,7 +400,7 @@ async function heldAtFooter(context, gate, look, how = 'continue') {
   await pause(page);
   assert.equal(await lookOf(page), look, `the page loaded by ${look}`);
   await scrollDown(page);
-  await page.clock.runFor(100); // the scroll check (a frame) and the idle request (on the clock: 0 to 50 ms) run
+  await page.clock.runFor(100); // the scroll check (a frame) runs; the idle request ran in the pause
   try {
     await within(gate.requested, 30000, () => 'the toggle\'s code was not requested within 30 s of real time after load, scrolled to the footer, with 100 ms run on the clock');
   } catch (error) {
