@@ -58,8 +58,9 @@ const facts = (page) => page.evaluate(() => ({
 const box = (page, sel) => page.$eval(sel, (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; });
 const knobCentre = async (page) => { const b = await box(page, '.dn-knob'); return { x: Math.round(b.x + b.w / 2), y: Math.round(b.y + b.h / 2) }; };
 const rest = (page) => page.waitForFunction(() => window.__toggle.state().mode === 'rest', null, { timeout: 20000 });
-/** Drive the clock in the page, giving the browser a frame after every eight steps. */
-async function stepToggle({ ms, dt = 2, sampleLook = false, sampleSlide = false }) {
+/** Drive the clock in the page, giving the browser a frame after every eight steps. With `draw: false` the steps
+ * draw nothing (step(ms, dt, false)): the motion and the CSS variables only, for tests that compare no pixels. */
+async function stepToggle({ ms, dt = 2, sampleLook = false, sampleSlide = false, draw = true }) {
   const toggle = window.__toggle;
   const untilRest = ms === undefined;
   let { sim } = toggle.state();
@@ -68,7 +69,7 @@ async function stepToggle({ ms, dt = 2, sampleLook = false, sampleSlide = false 
   const knob = sampleSlide && document.querySelector('.dn-knob');
   // Match step(ms, dt)'s end check and final partial step.
   for (let i = 0; untilRest ? i < 2500 : sim < end - 1e-9; i++) {
-    const [p] = toggle.step(untilRest ? dt : Math.min(dt, end - sim), dt);
+    const [p] = toggle.step(untilRest ? dt : Math.min(dt, end - sim), dt, draw);
     sim = p.sim;
     if (sampleLook || sampleSlide) {
       const sample = { ...p, look: document.documentElement.getAttribute('data-look'), stored: localStorage.getItem('look') };
@@ -82,7 +83,9 @@ async function stepToggle({ ms, dt = 2, sampleLook = false, sampleSlide = false 
     } else {
       out.push(p);
     }
-    if ((i + 1) % 8 === 0) await new Promise(requestAnimationFrame);
+    // a frame lets the page's own loop draw one: every 8 drawn steps (an unpaced burst of drawn frames starved the
+    // browser), every 256 steps that draw nothing (cheap; a frame each 8 would draw 825 frames over "The same motion")
+    if ((i + 1) % (draw ? 8 : 256) === 0) await new Promise(requestAnimationFrame);
     if (untilRest && p.mode === 'rest') return out;
   }
   if (untilRest) throw new Error('not at rest after 5 s');

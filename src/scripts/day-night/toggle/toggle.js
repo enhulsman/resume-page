@@ -329,6 +329,7 @@ let reducedMQ = null, dprMQ = null;
 let pageKey = '';
 let frameKey = ''; // performance pass: the last drawn frame (src/frame.js); an equal key draws nothing
 let stale = false; // a frame skipped while the context was released: drawn when it comes back
+let dry = false; // a test's step without drawing (window.__toggle.step): the CSS variables only, the frame drawn next time
 let listeners = [];
 let fadeFrame = 0;
 let away = false; // the context was given up (the stage is far away) until restore()
@@ -502,7 +503,7 @@ function render() {
   const key = drawKey(V, { w: sw, h: sh, dpr, shimmer: shimmering ? performance.now() : 0, x: sr.x + scrollX, y: sr.y + scrollY });
   if (key === frameKey) return; // at rest: nothing has changed since the last frame
   frameKey = key;
-  draws++;
+  if (!dry) draws++;
   stale = false;
   const { src, dst } = V;
   const kTheme = V.k; // 0 = src theme, 1 = dst theme
@@ -550,6 +551,7 @@ function render() {
   setVar('--pl', `${plx}px`); setVar('--pt', `${ply}px`);
   const kx = 2 * (STAGE.track.x + kb.left + kb.w / 2), ky = 2 * (STAGE.track.y + kb.top + kb.h / 2);
   const ps = { src, dst, k: kTheme, desat, kx, ky, ang, plx, ply, dpr };
+  if (dry) { stale = true; frameKey = ''; return; } // nothing drawn, pageKey kept: the next frame draws all of it
   const pk = JSON.stringify(ps);
   if (pk !== pageKey) {
     const o = { x: plx, y: ply };
@@ -977,7 +979,9 @@ export function mount(el, { look = 'day', onChoose = () => {}, onTurn = () => {}
       render();
     },
     // a hand-driven clock: manual() stops the toggle's own clock; step(ms, dt) advances it in dt steps, drawing each,
-    // and returns what each drawn frame shows; probe() is that for the current frame; rest(theme) puts it at rest
+    // and returns what each drawn frame shows; probe() is that for the current frame; rest(theme) puts it at rest.
+    // step(ms, dt, false) steps the same way without drawing: the CSS variables (and so probe()) as a drawn step
+    // leaves them, no canvas touched, and the next render draws the frame in full (for tests of the motion alone)
     manual() { paused = true; },
     rest(th) { rest(th); },
     probe() {
@@ -986,9 +990,12 @@ export function mount(el, { look = 'day', onChoose = () => {}, onTurn = () => {}
         kl: parseFloat(st.getPropertyValue('--kl')), kw: parseFloat(st.getPropertyValue('--kw')), kh: parseFloat(st.getPropertyValue('--kh')),
         speed: drag ? dragSpeed() : 0, scale: tr ? tr.scale : 0, x0: tr ? tr.x0 : 0 };
     },
-    step(ms, dt = 2) {
+    step(ms, dt = 2, draw = true) {
       const out = [], end = sim + ms;
-      while (sim < end - 1e-9) { advance(Math.min(dt, end - sim)); render(); out.push(this.probe()); }
+      dry = !draw;
+      try {
+        while (sim < end - 1e-9) { advance(Math.min(dt, end - sim)); render(); out.push(this.probe()); }
+      } finally { dry = false; }
       return out;
     },
   };

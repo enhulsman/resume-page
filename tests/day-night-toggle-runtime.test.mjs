@@ -52,10 +52,11 @@ function mountToggle(t, options) {
     createElement() {
       const canvas = element();
       const ctx = {
-        clearRect: noop, setTransform: noop, drawImage: noop, fillRect: noop,
+        calls: 0, // every 2D call that changes the bitmap
+        clearRect() { this.calls++; }, setTransform: noop, drawImage() { this.calls++; }, fillRect() { this.calls++; },
         images: [],
         createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-        putImageData(img) { this.images.push(img.data); },
+        putImageData(img) { this.calls++; this.images.push(img.data); },
       };
       canvas.getContext = (type) => {
         if (type === '2d') return ctx;
@@ -242,4 +243,57 @@ test('A cancelled drag grabbed mid-flight returns to the committed destination',
   assert.equal(api.state().mode, 'release');
   assertRest(api, slides, 'night');
   assert.deepEqual(choices, []);
+});
+
+// The hand-driven clock can step without drawing (step(ms, dt, false)): for tests that compare only the motion, which
+// otherwise pay for a drawn frame per step in software GL.
+const glDraws = (contexts) => contexts.reduce((n, c) => n + c.draws, 0);
+const painted = (canvases, cls) => canvases
+  .filter((c) => cls === undefined || c.className === cls)
+  .reduce((n, c) => n + c.getContext('2d').calls, 0);
+
+test('A dry step gives the drawn step\'s samples and draws nothing', (t) => {
+  const { api, contexts, canvases } = mountToggle(t);
+  const run = (draw) => {
+    api.at('day', 0, 1);
+    const sim0 = api.state().sim;
+    const gl = glDraws(contexts), paint = painted(canvases), draws = api.draws;
+    const out = (draw ? api.step(1600, 2) : api.step(1600, 2, false)).map((p) => ({ ...p, sim: p.sim - sim0 }));
+    return { out, gl: glDraws(contexts) - gl, paint: painted(canvases) - paint, draws: api.draws - draws };
+  };
+  const drawn = run(true), dry = run(false);
+  assert.ok(drawn.gl > 0 && drawn.paint > 0 && drawn.draws > 0, 'the drawn step draws');
+  assert.equal(dry.out.length, 800);
+  assert.ok(new Set(dry.out.map((p) => p.kl)).size > 10, 'the knob moves');
+  assert.deepEqual(dry.out.at(-1).mode, 'rest');
+  assert.deepEqual(dry.out, drawn.out);
+  assert.deepEqual({ gl: dry.gl, paint: dry.paint, draws: dry.draws }, { gl: 0, paint: 0, draws: 0 });
+});
+
+test('The first render after dry steps draws the current state, page light included', async (t) => {
+  for (const [how, next] of [
+    ['rest(theme) at rest', (api) => { api.step(1600, 2, false); assert.equal(api.state().mode, 'rest'); api.rest('night'); }],
+    ['a drawn step mid-flight', (api) => { api.step(200, 2, false); assert.equal(api.state().mode, 'switch'); api.step(2, 2); }],
+  ]) {
+    await t.test(how, (t) => {
+      const { api, contexts, canvases } = mountToggle(t);
+      api.at('day', 0, 1);
+      const before = { gl: glDraws(contexts), draws: api.draws };
+      const parts = ['dn-light', 'dn-rim', 'dn-rim dn-rim-far', 'dn-cells'];
+      const was = Object.fromEntries(parts.map((p) => [p, painted(canvases, p)]));
+      let dry;
+      const step = api.step.bind(api);
+      // the dry steps themselves draw nothing; the render after them draws all of it
+      api.step = (ms, dt, draw) => {
+        const out = step(ms, dt, draw);
+        if (draw === false) dry = { gl: glDraws(contexts), draws: api.draws, paint: Object.fromEntries(parts.map((p) => [p, painted(canvases, p)])) };
+        return out;
+      };
+      next(api);
+      assert.deepEqual({ gl: dry.gl, draws: dry.draws, paint: dry.paint }, { ...before, paint: was });
+      assert.equal(api.draws - dry.draws, 1, 'one frame drawn');
+      assert.equal(glDraws(contexts) - dry.gl, 3, 'the near rim, the far rim and the page light');
+      for (const p of parts) assert.ok(painted(canvases, p) > dry.paint[p], `${p} painted`);
+    });
+  }
 });

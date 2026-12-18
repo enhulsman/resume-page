@@ -854,8 +854,8 @@ test('The same motion: five gestures from day and from night give the study\'s s
         if (op === 'down') await page.mouse.down();
         else if (op === 'up') await page.mouse.up();
         else if (op === 'move') await page.mouse.move(cx + arg, cy);
-        else if (op === 'step') keep(await page.evaluate(stepToggle, { ms: arg }));
-        else if (op === 'rest') keep(await page.evaluate(stepToggle, {}));
+        else if (op === 'step') keep(await page.evaluate(stepToggle, { ms: arg, draw: false }));
+        else if (op === 'rest') keep(await page.evaluate(stepToggle, { draw: false }));
       }
       const at = `${name} from ${from}`;
       assert.equal(samples.length, rec.samples.length, `${at}: as many samples`);
