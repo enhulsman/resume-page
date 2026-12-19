@@ -1252,8 +1252,15 @@ test('Reduced motion switched on mid-flight: at rest in night within the next fr
   const f = await facts(page);
   assert.equal(f.state.theme, 'night');
   assert.equal(f.look, 'night');
+  // The first capture after the blend ends can show the track's outline as the blend's own layer drew it (1596 px,
+  // up to 9 levels; 7 of 48 loaded runs on 2026-12-19, with the page's and the toggle's state the same in every
+  // capture and nothing drawn between them); every later capture is the same picture. So one capture, then the pair.
+  await page.locator('footer.foot').screenshot();
+  const draws = await page.evaluate(() => window.__toggle.draws);
   const a = await page.locator('footer.foot').screenshot(); await frames(page, 30);
   assert.ok(a.equals(await page.locator('footer.foot').screenshot()), 'two screenshots 30 frames apart');
+  assert.equal(await page.evaluate(() => window.__toggle.draws), draws, 'the toggle drew nothing in those frames');
+  assert.equal(await page.evaluate(() => document.getAnimations().length), 0, 'no animation is running');
   assert.deepEqual(errors, []);
 });
 
