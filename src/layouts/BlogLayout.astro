@@ -35,7 +35,8 @@ const project = relatedProject(
 const detail = project ? details.find((d) => d.href === project.href) : undefined;
 const ci = detail ? glassCards.findIndex((c) => c.id === detail.id) : -1;
 const index = ci >= 0 ? String(ci + 1).padStart(2, "0") : undefined;
-const hue = ci >= 0 ? hueInk(glassCards[ci]) : undefined;
+// its hue ink in both looks; stone.css shows the look's (.hue-ink)
+const hue = ci >= 0 ? `--hue-day: ${hueInk(glassCards[ci], "day")}; --hue-night: ${hueInk(glassCards[ci], "night")}` : undefined;
 
 // every built post has an entry (tests/inner-pages.test.mjs); a route without one gets none
 const moments = innerGlass[path] ?? [];
@@ -80,7 +81,7 @@ const w = pageWords.article;
     )}
     {detail && (
       <div slot="side" class="art-proj">
-        {index && <span class="art-proj-idx" aria-hidden="true" style={hue && `color: ${hue}`}>{index}</span>}
+        {index && <span class:list={["art-proj-idx", hue && "hue-ink"]} aria-hidden="true" style={hue}>{index}</span>}
         <a class="art-proj-title" href={detail.href}>{detail.title}</a>
         <p class="art-proj-what">{detail.what}</p>
         <p class="art-proj-status">{detail.status}</p>

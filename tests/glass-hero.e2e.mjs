@@ -5,12 +5,17 @@
 //
 // Lanes (tests/lib/glass-page.mjs): this file holds the light still with ?t=2.4, or loads with
 // reduced motion, and runs beside the other files; the arrival, the loop, the name's light and the
-// mouse over it are in tests/glass-hero.live.e2e.mjs, which runs alone.
-import { test } from 'node:test';
+// mouse over it are in tests/glass-hero.live.e2e.mjs, which runs alone. One exception: the night
+// pass of "The name reads at 4.5:1" (openspec day-night, task 7.1) lives here and holds the arrival
+// with ?at=, so the light runs while it measures.
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { useBrowser, SWIFTSHADER } from './lib/browser.mjs';
-import { opener, heroOpener, heroState, cardLayers, near, arrived, frames, spread } from './lib/glass-page.mjs';
-import { terminalReflection } from '../src/config/glass.ts';
+import { BASE, opener, heroOpener, heroState, cardLayers, near, arrived, frames, spread } from './lib/glass-page.mjs';
+import { withLook } from './lib/look.mjs';
+import { parseColor, contrast } from './lib/contrast.mjs';
+import { glassCards, terminalReflection } from '../src/config/glass.ts';
+import { hoverA, hueAt } from '../src/scripts/glass/arrival-model.js';
 
 const pw = useBrowser({ args: SWIFTSHADER });
 const home = opener(pw);
@@ -40,13 +45,128 @@ for (const [w, h] of [[1280, 720], [1440, 900], [1920, 1080]]) test(`hero fits t
   else assert.ok(bottom <= h, `cards end at ${bottom}`);
 });
 
-test('reduced motion: the light holds still', async () => {
+// stone-homepage "Reduced motion, frozen, no WebGL", by day (reworded for day-night: by night the
+// name keeps a still light, tests/day-night-hero.e2e.mjs "Still, with reduced motion")
+test('reduced motion, by day: the light holds still, and the name has no light (its ::after not displayed)', async () => {
   const { context, page } = await home('', { reducedMotion: 'reduce' });
+  await page.waitForFunction(() => window.__hero?.ready === true);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.look), 'day', 'a light device, nothing stored: by day');
   const a = await page.$eval(`${HERO} .glass-card canvas`, c => c.toDataURL());
   await frames(page, 30);
   const b = await page.$eval(`${HERO} .glass-card canvas`, c => c.toDataURL());
-  assert.equal(a, b);
+  const r = await page.evaluate(() => ({ after: getComputedStyle(document.querySelector('#hero-name'), '::after').display, layers: window.__hero.layers }));
   await context.close();
+  assert.equal(a, b);
+  assert.equal(r.after, 'none', 'nothing over the name');
+  assert.deepEqual(r.layers, [], 'and nothing painted for it');
+});
+
+// ---- the night pass of stone-homepage "The name reads at 4.5:1 at every moment" (openspec
+// day-night, task 7.1): the same probe as the day's in tests/glass-hero.live.e2e.mjs, against the
+// night ground. It needs the light running (?at=), so it waits on state with a live budget. ----
+const NIGHT_GROUND = parseColor('#1D1B19').slice(0, 3);
+const SLOW = 90000;
+
+/** The lowest contrast of any pixel in the name's box against `ground`, the ink and its light painted as solid blocks. */
+async function nameContrast(page, ground) {
+  const tag = await page.addStyleTag({ content: '#hero-name { background: var(--name-ink) !important; color: var(--name-ink) !important; } #hero-name::after { -webkit-background-clip: border-box !important; background-clip: border-box !important; }' });
+  await frames(page, 2);
+  const b = await page.locator('#hero-name').boundingBox();
+  const clip = { x: b.x + 2, y: Math.max(0, b.y + 2), width: b.width - 4, height: Math.min(b.height - 4, page.viewportSize().height - b.y - 2) };
+  const png = await page.screenshot({ clip });
+  await tag.evaluate((el) => el.remove());
+  const px = await page.evaluate(async (b64) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const c = new OffscreenCanvas(img.width, img.height); const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, img.width, img.height).data;
+    const out = new Map();
+    for (let i = 0; i < d.length; i += 4) out.set((d[i] << 16) | (d[i + 1] << 8) | d[i + 2], [d[i], d[i + 1], d[i + 2]]);
+    return [...out.values()];
+  }, png.toString('base64'));
+  let lo = Infinity, at = null;
+  for (const p of px) { const r = contrast(p, ground); if (r < lo) { lo = r; at = p; } }
+  return { ratio: lo, at, colours: px.length };
+}
+
+/** One context for the night pass, shared by its two tests and closed after the file. */
+let nightPage = null;
+after(async () => { await nightPage?.context().close().catch(() => {}); });
+async function night(q) {
+  if (!nightPage) {
+    const context = await pw.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await withLook(context, 'night');
+    nightPage = await context.newPage();
+  }
+  await nightPage.setViewportSize({ width: 1440, height: 900 });
+  await nightPage.goto(`${BASE}/${q}`, { waitUntil: 'load' });
+  await nightPage.waitForFunction(() => window.__glassReady === true && window.__hero?.ready === true);
+  await frames(nightPage, 2);
+  assert.equal(await nightPage.evaluate(() => document.documentElement.dataset.look), 'night');
+  return nightPage;
+}
+const report = (t, worst) => {
+  t.diagnostic(`lowest by night: ${Math.min(...worst.map((w) => w.ratio)).toFixed(2)}:1 (${worst.map((w) => `${w.where} ${w.ratio.toFixed(2)}`).join('; ')})`);
+  for (const w of worst) {
+    assert.ok(w.colours > 20, `${w.where}: the light shows in the probe (${w.colours} colours)`);
+    assert.ok(w.ratio >= 4.5, `${w.where}: ${w.ratio.toFixed(2)}:1 at rgb(${w.at})`);
+  }
+};
+
+test('by night the name reads at 4.5:1 at every pixel on #1D1B19: at the spill\'s peak, desktop and phone, mid-swipe too', { timeout: 600000 }, async (t) => {
+  const page = await night('?at=0.5');
+  const worst = [];
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForFunction(() => window.__hero.spill.every((k) => k === 1) && window.__hero.layers.some((l) => l.kind === 'card'), null, { timeout: SLOW });
+    await frames(page, 2);
+    worst.push({ where: `peak ${w}`, ...(await nameContrast(page, NIGHT_GROUND)) });
+    if (w === 390) {
+      await page.$eval(`${HERO} .cards`, (row) => { row.style.scrollSnapType = 'none'; row.scrollLeft = row.querySelectorAll(':scope > li')[1].offsetLeft / 2; });
+      await frames(page, 4);
+      worst.push({ where: 'peak 390 mid-swipe', ...(await nameContrast(page, NIGHT_GROUND)) });
+    }
+  }
+  report(t, worst);
+});
+
+test('by night the name reads at 4.5:1 at every pixel on #1D1B19: at rest with the mouse above each card, desktop and phone', { timeout: 600000 }, async (t) => {
+  const page = await night('?at=1');
+  const worst = [];
+  try {
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      for (const [i, card] of glassCards.entries()) {
+        if (width === 390) {
+          await page.$eval(`${HERO} .cards`, (row, i) => {
+            row.style.scrollSnapType = 'none';
+            const first = row.firstElementChild.getBoundingClientRect();
+            row.scrollLeft = row.children[i].getBoundingClientRect().left - first.left;
+          }, i);
+        }
+        const { cards, name } = await heroState(page);
+        const c = cards[i];
+        const x = Math.round(Math.max(name.left + 8, Math.min(c.left + c.width / 2, name.left + name.width - 8)));
+        const y = Math.round(name.top + name.height * 0.82);
+        const hue = hueAt(x, cards.map((b, j) => ({ ...b, hue: glassCards[j].spill })));
+        await page.mouse.move(x, y, { steps: 2 });
+        await page.waitForFunction(({ full, hue, i, x, y }) => {
+          const mouse = window.__hero.layers.find((l) => l.kind === 'mouse');
+          const card = window.__hero.layers.find((l) => l.kind === 'card' && l.i === i);
+          const name = document.querySelector('#hero-name').getBoundingClientRect();
+          return card && mouse?.a === full && Math.abs(mouse.x + name.left - x) <= 1
+            && Math.abs(mouse.y + name.top - y) <= 1
+            && mouse.c.every((v, j) => Math.abs(v - hue[j]) < 0.25);
+        }, { full: hoverA('night'), hue, i, x, y }, { timeout: SLOW });
+        worst.push({ where: `rest ${width}, mouse over ${card.title}`, ...(await nameContrast(page, NIGHT_GROUND)) });
+      }
+    }
+  } finally {
+    // the last of the night pass: its running light must not starve the tests after it
+    await page.context().close();
+    nightPage = null;
+  }
+  report(t, worst);
 });
 
 test('phone width: no sideways page scroll, the cards scroll in their own row', async () => {

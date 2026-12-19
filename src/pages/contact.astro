@@ -75,19 +75,35 @@ const turnstileSiteKey = import.meta.env.DEV ? '1x00000000000000000000AA' : site
   <script is:inline>
     // Called by the Turnstile script once loaded (see ?onload= on the script tag below).
     // Explicit rendering so the widget id is known and can be reset after each submit;
-    // Turnstile tokens are single-use.
+    // Turnstile tokens are single-use. Rendered in the look in force (openspec stone-contact):
+    // light by day, dark when the root's data-look is night; called again to re-render it.
     window.onTurnstileLoad = function () {
       var form = document.getElementById('contactForm');
       var sitekey = form ? form.getAttribute('data-turnstile-sitekey') : null;
       if (!sitekey || !window.turnstile) return;
-      window.__turnstileWidgetId = window.turnstile.render('#turnstile-container', {
+      var old = window.__turnstileWidgetId;
+      if (old !== undefined && typeof window.turnstile.remove === 'function') window.turnstile.remove(old);
+      var options = {
         sitekey: sitekey,
         action: 'contact',
-        // the site is light stone in every system theme
         theme: 'light',
         size: 'flexible',
-      });
+      };
+      if (document.documentElement.getAttribute('data-look') === 'night') options.theme = 'dark';
+      window.__turnstileTheme = options.theme;
+      window.__turnstileWidgetId = window.turnstile.render('#turnstile-container', options);
     };
+    // When the look changes the widget is removed and rendered again in the new theme; the fields are
+    // not touched. Not while a message is being sent (the form carries data-sending then): the
+    // submit handler re-renders it once the send is over.
+    document.addEventListener('lookchange', function () {
+      if (window.__turnstileWidgetId === undefined) return; // not rendered yet: it will read the look
+      var theme = document.documentElement.getAttribute('data-look') === 'night' ? 'dark' : 'light';
+      if (theme === window.__turnstileTheme) return;
+      var form = document.getElementById('contactForm');
+      if (form && form.hasAttribute('data-sending')) { form.setAttribute('data-retheme', ''); return; }
+      window.onTurnstileLoad();
+    });
   </script>
   <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" async defer></script>
 
@@ -124,6 +140,12 @@ const turnstileSiteKey = import.meta.env.DEV ? '1x00000000000000000000AA' : site
         submitButton.disabled = loading;
         submitText.hidden = loading;
         submitLoading.hidden = !loading;
+        form.toggleAttribute('data-sending', loading);
+        // the look changed while the message was sent: the widget follows it now
+        if (!loading && form.hasAttribute('data-retheme')) {
+          form.removeAttribute('data-retheme');
+          (window as any).onTurnstileLoad?.();
+        }
       }
 
       form.addEventListener('submit', async function(e) {

@@ -1,314 +1,365 @@
 {
   "meta": {
-    "schemaVersion": "1",
+    "schemaVersion": "2",
     "project": "resume-page",
+    "projectType": "marketing",
     "created": "2026-05-12",
-    "updated": "2026-05-12",
-    "aesthetic": "neon-dashboard-evolved",
+    "updated": "2026-12-17",
+    "aesthetic": "Stone, ink and glass",
     "extends": null
   },
+  "concept": {
+    "statement": "Pale stone by day and dark stone by night, with ink on the page and light held behind glass.",
+    "mood": "Warm stone and quiet ink, with the project lights carrying colour.",
+    "subjectWorld": [
+      "stone",
+      "ink",
+      "ribbed glass",
+      "frosted glass"
+    ],
+    "avoid": [
+      "White ink on the night name",
+      "A separate ground behind the toggle"
+    ]
+  },
+  "signature": {
+    "element": "Four ribbed glass cards light the stone-grey name from below by night.",
+    "location": "Homepage, above the project cards",
+    "implementation": "src/scripts/glass/arrival.js clips the light from each card to the letterforms.",
+    "boldnessBudget": "The card lights provide the colour on the stone above them."
+  },
+  "imagery": {
+    "strategy": "abstract",
+    "direction": "Each project has its own light, drawn through ribbed glass or behind a frosted window.",
+    "sources": [
+      "src/config/glass.ts",
+      "src/scripts/glass/panes.js"
+    ]
+  },
+  "layout": {
+    "composition": "A shared bar and footer frame the capped stone column. The homepage groups its name, introduction and four glass cards.",
+    "wireframe": "Sticky bar, page content, footer line and switch. On a phone the switch sits above the line.",
+    "rhythm": "Fluid gutters and section padding. The homepage cards become a horizontal row on a phone.",
+    "maxWidth": "1760px",
+    "contentWidth": "42rem",
+    "gutter": "clamp(16px, 2.2vw, 32px)"
+  },
   "colors": {
-    "background": "#141018",
-    "surface": "#1e1b28",
-    "surfaceRaised": "#2a2636",
-    "text": "#f0ead6",
-    "textMuted": "#9a9488",
-    "primary": "#d4a030",
-    "primaryHover": "#e2b445",
-    "primaryLight": "#eac870",
-    "teal": "#2dd4a8",
-    "tealAlpha": "rgba(45, 212, 168, 0.15)",
-    "tealBorder": "rgba(45, 212, 168, 0.30)",
-    "glass": "rgba(20, 16, 24, 0.7)",
-    "textSecondary": "#d2ccba",
-    "textTertiary": "#aaa496",
-    "elevated": "rgba(30, 27, 40, 0.8)",
-    "accent": "#d4a030",
-    "border": "rgba(255, 255, 255, 0.10)",
-    "borderSubtle": "rgba(255, 255, 255, 0.06)",
-    "semantic": {
-      "success": "#22c55e",
-      "warning": "#f59e0b",
-      "error": "#ef4444",
-      "info": "#3b82f6"
+    "_comment": "The named roles describe day. The day and night maps use the exact CSS custom property names from src/styles/stone.css.",
+    "background": "#EEEAE3",
+    "surface": "rgb(250 248 244 / 0.42)",
+    "surfaceRaised": "rgb(250 248 244 / 0.82)",
+    "text": "#111110",
+    "textMuted": "#5C5650",
+    "primary": "#111110",
+    "accent": "#B8301A",
+    "border": "#D3CCC1",
+    "semantic": {},
+    "day": {
+      "--stone": "#EEEAE3",
+      "--stone-ink": "#111110",
+      "--stone-ink-2": "#2a2826",
+      "--stone-hair": "#D3CCC1",
+      "--ink-2": "#4A453F",
+      "--label": "#5C5650",
+      "--label-2": "#645c53",
+      "--faint": "#A39B90",
+      "--red": "#B8301A",
+      "--name-ink": "#111110",
+      "--glass-ink-text": "#3a3632",
+      "--glass-ink-2": "#4a453f",
+      "--glass-ink-quiet": "#5C5650",
+      "--glass-ink-red": "#8F3320",
+      "--glass-line": "#6b645c",
+      "--glass-body": "rgb(250 248 244 / 0.42)",
+      "--glass-body-thin": "rgb(250 248 244 / 0.32)",
+      "--glass-body-solid": "rgb(250 248 244 / 0.82)",
+      "--veil": "rgb(238 234 227 / 0.6)",
+      "--glass-rim-top": "rgb(255 255 255 / 0.9)",
+      "--glass-rim": "rgb(255 255 255 / 0.45)",
+      "--glass-rim-focus": "rgb(255 255 255 / 0.6)",
+      "--glass-rim-foot": "rgb(80 60 40 / 0.08)",
+      "--glass-shadow": "rgb(70 50 30 / 0.08)",
+      "--glass-shadow-far": "rgb(70 50 30 / 0.45)",
+      "--glass-focus-ring": "rgb(17 17 16 / 0.18)",
+      "--glass-sheen": "rgb(255 255 255 / 0.32)",
+      "--glass-sheen-end": "rgb(255 255 255 / 0.12)",
+      "--glass-glint": "rgb(255 255 255 / 0.6)",
+      "--glass-glint-sheen": "rgb(255 255 255 / 0.18)",
+      "--glass-glint-end": "rgb(255 255 255 / 0.1)",
+      "--glass-divider": "rgb(17 17 16 / 0.06)",
+      "--glass-dot": "rgb(17 17 16 / 0.14)",
+      "--glass-dot-rim": "rgb(255 255 255 / 0.5)",
+      "--glass-scrollbar": "rgb(17 17 16 / 0.18)",
+      "--card-shadow": "rgb(70 50 30 / 0.06)",
+      "--card-shadow-far": "rgb(70 50 30 / 0.35)",
+      "--card-rim-top": "rgb(255 255 255 / 0.85)",
+      "--card-rim-side": "rgb(255 255 255 / 0.6)",
+      "--card-rim-foot": "rgb(80 60 40 / 0.12)",
+      "--card-rim": "rgb(255 255 255 / 0.18)",
+      "--card-rim-glow": "rgb(255 255 255 / 0.22)",
+      "--bubble-joris": "rgb(17 17 16 / 0.055)",
+      "--bubble-anna": "rgb(255 255 255 / 0.34)",
+      "--bubble-anna-rim": "rgb(255 255 255 / 0.35)",
+      "--bubble-henk": "rgb(255 255 255 / 0.4)",
+      "--signal-bubble": "rgb(36 70 140 / 0.86)",
+      "--dot-settled": "rgb(17 17 16 / 0.25)",
+      "--compose-fill": "rgb(255 255 255 / 0.3)",
+      "--compose-ring": "rgb(17 17 16 / 0.07)",
+      "--field-fill": "rgb(255 255 255 / 0.45)",
+      "--field-ring": "rgb(17 17 16 / 0.55)",
+      "--chip": "rgb(17 17 16 / 0.07)",
+      "--chip-ring": "rgb(17 17 16 / 0.18)",
+      "--discord-mention": "rgb(88 101 242 / 0.12)",
+      "--summary-wash": "rgb(255 255 255 / 0.22)",
+      "--alert-ring": "rgb(17 17 16 / 0.1)",
+      "--tui-rule": "rgb(17 17 16 / 0.12)",
+      "--row-hl": "rgb(17 17 16 / 0.07)",
+      "--row-raised": "rgb(255 255 255 / 0.34)",
+      "--row-raised-rim": "rgb(255 255 255 / 0.4)",
+      "--mark-ring": "rgb(17 17 16 / 0.42)",
+      "--home-bar": "rgb(17 17 16 / 0.22)",
+      "--hover-wash": "rgb(17 17 16 / 0.05)"
     },
-    "alpha": {
-      "primary15": "rgba(212, 160, 48, 0.15)",
-      "primary30": "rgba(212, 160, 48, 0.30)",
-      "teal15": "rgba(45, 212, 168, 0.15)",
-      "teal30": "rgba(45, 212, 168, 0.30)",
-      "success15": "rgba(34, 197, 94, 0.15)",
-      "success30": "rgba(34, 197, 94, 0.30)",
-      "warning15": "rgba(245, 158, 11, 0.15)",
-      "warning30": "rgba(245, 158, 11, 0.30)",
-      "info15": "rgba(59, 130, 246, 0.15)",
-      "info30": "rgba(59, 130, 246, 0.30)"
-    },
-    "light": {
-      "background": "#fcfaf5",
-      "surface": "#f5f2eb",
-      "surfaceRaised": "#ebe8e1",
-      "text": "#1a1a1a",
-      "textSecondary": "#3c372d",
-      "textTertiary": "#5a5547",
-      "textMuted": "#6b6660",
-      "elevated": "rgba(252, 250, 245, 0.8)",
-      "glass": "rgba(252, 250, 245, 0.75)",
-      "primary": "#b8882a",
-      "primaryHover": "#a07824",
-      "teal": "#20b090",
-      "tealAlpha": "rgba(32, 176, 144, 0.15)",
-      "tealBorder": "rgba(32, 176, 144, 0.30)",
-      "border": "rgba(0, 0, 0, 0.10)",
-      "borderSubtle": "rgba(0, 0, 0, 0.06)"
-    },
-    "gradients": {
-      "background": "linear-gradient(135deg, #1e1b28 0%, #141018 100%)",
-      "goldShimmer": "linear-gradient(135deg, #d4a030, #e2b445, #d4a030)",
-      "tealGlow": "linear-gradient(135deg, #2dd4a8, #20b090)",
-      "goldGlow": "linear-gradient(135deg, rgba(212,160,48,0.35), rgba(212,160,48,0.10))"
-    },
-    "glow": {
-      "gold": "0 0 20px rgba(212, 160, 48, 0.35)",
-      "goldSubtle": "0 0 10px rgba(212, 160, 48, 0.20)",
-      "teal": "0 0 20px rgba(45, 212, 168, 0.30)",
-      "text": {
-        "sm": "0 0 6px rgba(212, 160, 48, 0.4)",
-        "md": "0 0 10px rgba(212, 160, 48, 0.5)",
-        "lg": "0 0 16px rgba(212, 160, 48, 0.6)"
-      }
+    "night": {
+      "--stone": "#1D1B19",
+      "--stone-ink": "#EEEAE3",
+      "--stone-ink-2": "#C7C1B7",
+      "--stone-hair": "#3A3631",
+      "--ink-2": "#C7C1B7",
+      "--label": "#A69E93",
+      "--label-2": "#A69E93",
+      "--faint": "#6F685F",
+      "--red": "#E4573C",
+      "--name-ink": "#C9C2B6",
+      "--glass-ink-text": "#DDD7CD",
+      "--glass-ink-2": "#B8B0A4",
+      "--glass-ink-quiet": "#B8B0A4",
+      "--glass-ink-red": "#E8B5A5",
+      "--glass-line": "#8A8278",
+      "--glass-body": "rgb(46 42 38 / 0.46)",
+      "--glass-body-thin": "rgb(46 42 38 / 0.38)",
+      "--glass-body-solid": "rgb(46 42 38 / 0.9)",
+      "--veil": "rgb(29 27 25 / 0.6)",
+      "--glass-rim-top": "rgb(255 255 255 / 0.15)",
+      "--glass-rim": "rgb(255 255 255 / 0.06)",
+      "--glass-rim-focus": "rgb(255 255 255 / 0.1)",
+      "--glass-rim-foot": "rgb(0 0 0 / 0.3)",
+      "--glass-shadow": "rgb(0 0 0 / 0.3)",
+      "--glass-shadow-far": "rgb(0 0 0 / 0.75)",
+      "--glass-focus-ring": "rgb(238 234 227 / 0.18)",
+      "--glass-sheen": "rgb(255 255 255 / 0.07)",
+      "--glass-sheen-end": "rgb(255 255 255 / 0.03)",
+      "--glass-glint": "rgb(255 255 255 / 0.05)",
+      "--glass-glint-sheen": "rgb(255 255 255 / 0.04)",
+      "--glass-glint-end": "rgb(255 255 255 / 0.02)",
+      "--glass-divider": "rgb(255 255 255 / 0.07)",
+      "--glass-dot": "rgb(255 255 255 / 0.16)",
+      "--glass-dot-rim": "rgb(255 255 255 / 0)",
+      "--glass-scrollbar": "rgb(255 255 255 / 0.18)",
+      "--card-shadow": "rgb(0 0 0 / 0.5)",
+      "--card-shadow-far": "rgb(0 0 0 / 0.6)",
+      "--card-rim-top": "rgb(255 255 255 / 0.16)",
+      "--card-rim-side": "rgb(255 255 255 / 0.06)",
+      "--card-rim-foot": "rgb(0 0 0 / 0.35)",
+      "--card-rim": "rgb(255 255 255 / 0.04)",
+      "--card-rim-glow": "rgb(255 255 255 / 0.03)",
+      "--bubble-joris": "rgb(255 255 255 / 0.07)",
+      "--bubble-anna": "rgb(255 255 255 / 0.11)",
+      "--bubble-anna-rim": "rgb(255 255 255 / 0.1)",
+      "--bubble-henk": "rgb(255 255 255 / 0.1)",
+      "--signal-bubble": "rgb(64 104 190 / 0.9)",
+      "--dot-settled": "rgb(184 176 164 / 0.5)",
+      "--compose-fill": "rgb(255 255 255 / 0.06)",
+      "--compose-ring": "rgb(255 255 255 / 0.08)",
+      "--field-fill": "rgb(255 255 255 / 0.06)",
+      "--field-ring": "rgb(255 255 255 / 0.45)",
+      "--chip": "rgb(255 255 255 / 0.08)",
+      "--chip-ring": "rgb(255 255 255 / 0.18)",
+      "--discord-mention": "rgb(120 132 255 / 0.2)",
+      "--summary-wash": "rgb(255 255 255 / 0.07)",
+      "--alert-ring": "rgb(255 255 255 / 0.14)",
+      "--tui-rule": "rgb(255 255 255 / 0.14)",
+      "--row-hl": "rgb(255 255 255 / 0.09)",
+      "--row-raised": "rgb(255 255 255 / 0.04)",
+      "--row-raised-rim": "rgb(255 255 255 / 0.1)",
+      "--mark-ring": "rgb(255 255 255 / 0.42)",
+      "--home-bar": "rgb(184 176 164 / 0.45)",
+      "--hover-wash": "rgb(255 255 255 / 0.05)"
     }
   },
   "typography": {
     "fontFamily": {
-      "heading": "Syne",
-      "body": "Outfit",
-      "mono": "JetBrains Mono"
+      "display": "\"Archivo\", system-ui, sans-serif",
+      "heading": "\"Archivo\", system-ui, sans-serif",
+      "body": "\"Archivo\", \"Helvetica Neue\", Arial, sans-serif",
+      "mono": "\"B612 Mono\", ui-monospace, Menlo, monospace",
+      "articleCode": "ui-monospace, \"JetBrains Mono\", Menlo, monospace"
     },
     "scale": {
-      "xs": "0.75rem",
-      "sm": "0.875rem",
-      "base": "1rem",
-      "lg": "1.125rem",
-      "xl": "1.25rem",
-      "2xl": "clamp(1.25rem, 2.5vw, 1.5rem)",
-      "3xl": "clamp(1.5rem, 3vw, 1.875rem)",
-      "4xl": "clamp(1.5rem, 3vw, 2.25rem)",
-      "5xl": "clamp(1.875rem, 4vw, 3rem)",
-      "6xl": "clamp(2.25rem, 5vw, 3.75rem)"
+      "name": "min(16.2vw, 285.12px, 26svh)",
+      "nameBelow1100": "min(15vw, 26svh)",
+      "h2": "clamp(48px, 6.4vw, 104px)",
+      "h3": "clamp(20px, 1.75vw, 26px)",
+      "lead": "clamp(18px, 1.6vw, 23px)",
+      "body": "clamp(15px, 1.1vw, 16.5px)",
+      "small": "13px"
+    },
+    "weightPairing": {
+      "display": "900",
+      "emphasis": "700"
     },
     "lineHeight": {
-      "tight": "1.2",
-      "snug": "1.35",
-      "normal": "1.5",
-      "relaxed": "1.625",
-      "loose": "2"
+      "display": "0.84",
+      "sectionHeading": "0.9",
+      "body": "1.55",
+      "articleProse": "1.62"
     },
     "fontWeight": {
-      "light": "300",
       "normal": "400",
       "medium": "500",
       "semibold": "600",
       "bold": "700",
-      "extrabold": "800"
+      "black": "900"
     },
     "letterSpacing": {
-      "tight": "-0.025em",
-      "normal": "0em",
-      "wide": "0.05em",
-      "wider": "0.1em",
-      "widest": "0.2em"
+      "displayName": "-0.045em",
+      "sectionHeading": "-0.04em",
+      "articleSubheading": "-0.02em"
+    },
+    "wordSpacing": {
+      "display": "0.08em"
     }
   },
   "spacing": {
-    "unit": "0.25rem",
     "scale": {
-      "0": "0",
-      "1": "0.25rem",
-      "2": "0.5rem",
-      "3": "0.75rem",
-      "4": "1rem",
-      "5": "1.25rem",
-      "6": "1.5rem",
-      "8": "2rem",
-      "10": "2.5rem",
-      "12": "3rem",
-      "16": "4rem",
-      "20": "5rem",
-      "24": "6rem",
-      "32": "8rem"
+      "gutter": "clamp(16px, 2.2vw, 32px)",
+      "innerPageTop": "clamp(48px, 7svh, 96px)",
+      "innerPageBottom": "clamp(80px, 12svh, 140px)",
+      "footerGap": "40px",
+      "footerTop": "56px",
+      "phoneFooterTop": "40px",
+      "phoneFooterBottom": "60px"
     }
   },
   "borders": {
     "radius": {
-      "none": "0",
-      "sm": "2px",
-      "md": "4px",
-      "lg": "6px",
-      "xl": "8px",
-      "2xl": "14px",
-      "3xl": "16px",
-      "full": "9999px"
+      "focus": "2px",
+      "contactField": "10px",
+      "codeWindow": "14px",
+      "frostedWindow": "18px",
+      "ribbedCard": "clamp(12px, 1.3vw, 18px)",
+      "pill": "999px",
+      "toggleKnob": "40px",
+      "toggleTrack": "54px"
     },
     "width": {
-      "thin": "1px",
-      "default": "1px",
-      "thick": "2px"
+      "hairline": "1px",
+      "focus": "2px",
+      "terminal": "1.5px"
     }
   },
   "shadows": {
-    "sm": "0 2px 4px 0 rgba(212, 160, 48, 0.08), 0 1px 2px 0 rgba(0, 0, 0, 0.20)",
-    "md": "0 4px 12px 0 rgba(212, 160, 48, 0.12), 0 2px 4px 0 rgba(0, 0, 0, 0.25)",
-    "lg": "0 8px 20px 0 rgba(212, 160, 48, 0.16), 0 4px 8px 0 rgba(0, 0, 0, 0.35)",
-    "xl": "0 16px 32px 0 rgba(212, 160, 48, 0.20), 0 8px 16px 0 rgba(0, 0, 0, 0.45)",
-    "accent": "0 6px 20px 0 rgba(212, 160, 48, 0.30), 0 2px 6px 0 rgba(212, 160, 48, 0.15)",
-    "accentLg": "0 12px 30px 0 rgba(212, 160, 48, 0.35), 0 4px 12px 0 rgba(212, 160, 48, 0.18)",
-    "glow": "0 0 20px rgba(212, 160, 48, 0.25)"
+    "day": {
+      "ribbedCard": "0 1px 1px rgb(70 50 30 / 0.06), 0 14px 28px -18px rgb(70 50 30 / 0.35)",
+      "frostedWindow": "0 1px 2px rgb(70 50 30 / 0.08), 0 30px 60px -28px rgb(70 50 30 / 0.45)"
+    },
+    "night": {
+      "ribbedCard": "0 1px 1px rgb(0 0 0 / 0.5), 0 14px 28px -18px rgb(0 0 0 / 0.6)",
+      "frostedWindow": "0 1px 2px rgb(0 0 0 / 0.3), 0 30px 60px -28px rgb(0 0 0 / 0.75)"
+    }
   },
   "animations": {
     "duration": {
-      "instant": "0ms",
-      "fast": "150ms",
-      "normal": "300ms",
-      "slow": "500ms",
-      "slower": "700ms"
+      "toggleColor": "118ms",
+      "toggleArrival": "200ms",
+      "toggleMount": "120ms",
+      "toggleGrabFade": "150ms",
+      "toggleInterruptedKnobFade": "90ms",
+      "glassLoop": "10s",
+      "cardTransform": "0.35s",
+      "barLinkGlow": ".25s",
+      "phoneMenu": ".22s",
+      "blogLinkGlow": "0.6s"
     },
     "easing": {
-      "default": "cubic-bezier(0.4, 0, 0.2, 1)",
-      "in": "cubic-bezier(0.4, 0, 1, 1)",
-      "out": "cubic-bezier(0, 0, 0.2, 1)",
-      "inOut": "cubic-bezier(0.4, 0, 0.2, 1)",
-      "spring": "cubic-bezier(0.175, 0.885, 0.32, 1.275)",
-      "bounce": "cubic-bezier(0.34, 1.56, 0.64, 1)"
+      "toggleColor": "sine ease in and out",
+      "toggleMount": "linear",
+      "cardTransform": "cubic-bezier(.2,.7,.2,1)",
+      "barLinkGlow": "ease",
+      "phoneMenu": "cubic-bezier(.4,0,.2,1)"
     },
+    "choreography": "The page fades with the knob: the knob a share of its way along the track, the page that share turned, linear, in both directions. No timed page fade. Without view transitions or with reduced motion the page changes look in one step.",
     "patterns": [
       {
-        "name": "fade-up",
-        "description": "Scroll reveal: elements fade in and slide up 40px",
-        "duration": "800ms",
-        "easing": "power3.out (GSAP)",
-        "trigger": "scrollTrigger, top 85%",
-        "properties": ["opacity 0→1", "y 40→0"]
+        "name": "Toggle mount",
+        "description": "The toggle is invisible, its space kept, until its first frame is drawn, then fades in whole over 200 ms. Only when the fallback still was shown do the live canvases crossfade over it in 120 ms."
       },
       {
-        "name": "hover-lift",
-        "description": "Cards lift with gold glow shadow on hover",
-        "duration": "250ms",
-        "easing": "ease-in-out",
-        "properties": ["translateY 0→-4px", "shadow sm→accent"]
-      },
-      {
-        "name": "hover-scale",
-        "description": "Interactive elements scale slightly on hover",
-        "duration": "200ms",
-        "easing": "ease-out",
-        "properties": ["scale 1→1.02"]
-      },
-      {
-        "name": "gold-pulse",
-        "description": "Accent elements pulse with gold glow",
-        "duration": "2000ms",
-        "easing": "ease-in-out",
-        "properties": ["box-shadow goldSubtle→gold→goldSubtle", "infinite"]
-      },
-      {
-        "name": "stagger-children",
-        "description": "Sequential reveal of child elements",
-        "duration": "500ms",
-        "stagger": "100ms",
-        "easing": "power3.out (GSAP)",
-        "properties": ["opacity 0→1", "y 20→0"]
+        "name": "Toggle grab",
+        "description": "Colour, glyph time, light and the knob shape blend into the drag over 150 ms when the moving knob is caught."
       }
     ],
     "hero": {
-      "archetype": "ambient-glow",
-      "library": "GSAP + CSS",
+      "archetype": "The four project lamps illuminate the name",
+      "library": "WebGL and CSS",
       "videoBackground": {
-        "enabled": false,
-        "source": "",
-        "poster": "",
-        "reducedMotionFallback": ""
+        "enabled": false
       },
-      "reducedMotionStrategy": "pause-all"
+      "reducedMotionStrategy": "Hold the panes and the night name’s spill at the still frame."
     }
   },
   "breakpoints": {
-    "sm": "640px",
-    "md": "768px",
-    "lg": "1024px",
-    "xl": "1280px",
-    "2xl": "1536px"
-  },
-  "layout": {
-    "maxWidth": "1280px",
-    "contentWidth": "768px",
-    "gutter": "1.5rem"
+    "phoneLayout": "760px",
+    "phoneNavigation": "860px",
+    "smallPhone": "420px",
+    "narrowPhone": "340px",
+    "heroName": "1099px"
   },
   "accessibility": {
-    "wcag": "AA",
     "minContrastRatioText": 4.5,
-    "minContrastRatioLarge": 3.0,
+    "minContrastRatioLarge": 4.5,
     "minContrastRatioUI": 3.0,
-    "minTouchTarget": "44px",
     "respectReducedMotion": true
   },
   "components": {
-    "nav": {
-      "layout": "top-bar-fixed",
-      "background": "surface with backdrop-blur",
-      "border": "bottom border-subtle",
-      "height": "4rem"
+    "bar": {
+      "height": "64px",
+      "phoneHeight": "56px",
+      "borderWidth": "1px"
     },
-    "hero": {
-      "layout": "centered-text",
-      "background": "gradient-bg with dot-grid overlay",
-      "padding": "spacing.32 top, spacing.20 bottom",
-      "heading": "6xl, extrabold, wide letter-spacing, gold text-glow"
+    "heroName": {
+      "nightInk": "#C9C2B6",
+      "nightSpillGain": 1.7
     },
-    "infoStrip": {
-      "layout": "horizontal-badges",
-      "background": "surface",
-      "border": "top and bottom border"
+    "frostedWindow": {
+      "blur": "26px",
+      "saturation": 1.5,
+      "grainOpacity": {
+        "day": 0.55,
+        "night": 0.08
+      }
     },
-    "about": {
-      "layout": "centered-prose",
-      "maxWidth": "contentWidth",
-      "text": "lg body, relaxed line-height"
+    "pageLight": {
+      "day": {
+        "nearOpacity": 0.42,
+        "deepOpacity": 0.3
+      },
+      "night": {
+        "nearOpacity": 0.34,
+        "deepOpacity": 0.24
+      }
     },
-    "projectCard": {
-      "layout": "image-top card",
-      "background": "surface",
-      "border": "border with radius-xl",
-      "hover": "hover-lift pattern, border → primary30 alpha",
-      "shadow": "sm → accent on hover"
-    },
-    "experienceTimeline": {
-      "layout": "vertical-timeline-left",
-      "connector": "2px primary alpha line",
-      "node": "8px primary circle"
-    },
-    "skillsBadge": {
-      "layout": "inline pill",
-      "background": "primary15 alpha",
-      "border": "primary30 alpha, radius-full",
-      "text": "sm, medium weight"
-    },
-    "contactCTA": {
-      "layout": "centered-banner",
-      "background": "surface with gold gradient border",
-      "heading": "4xl, bold",
-      "button": "primary bg, radius-lg, bold"
-    },
-    "footer": {
-      "layout": "minimal-centered",
-      "background": "background",
-      "border": "top border",
-      "text": "sm, muted"
-    },
-    "themeToggle": {
-      "type": "icon-button",
-      "size": "44px touch target",
-      "transition": "fast duration, spring easing"
+    "footerToggle": {
+      "trackWidth": "295px",
+      "trackHeight": "152px",
+      "stageWidth": "535px",
+      "stageHeight": "392px",
+      "colorDelay": "76ms",
+      "pageLightFullDistance": "60px",
+      "pageLightEndDistance": "116px",
+      "focusWidth": "2px",
+      "focusOffset": "10px"
     }
   }
 }

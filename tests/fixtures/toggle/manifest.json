@@ -1,0 +1,554 @@
+{
+ "note": "openspec day-night, design decision 7: the study's commit; per module the study's SHA-256 and the vendored one (page.js and rimfield.js carry `with { type: 'json' }` on their JSON import, nothing else changes); per test file the SHA-256 of its text without its import statements (tests/lib/imports.mjs stripImports); the fixtures recorded by record.mjs and the largest alpha on the outer ring of every rim and far-rim canvas.",
+ "study": "studies/02-toggle",
+ "commit": "4f49c0afeb4c31947c1fb75c5989a82f4dbd2080",
+ "jsonAttribute": " with { type: 'json' }",
+ "modules": {
+  "transition.js": {
+   "study": "52ee87e7728e33b9203600893671e5de4848d987d19e73de24857d31719fb324",
+   "vendored": "52ee87e7728e33b9203600893671e5de4848d987d19e73de24857d31719fb324"
+  },
+  "rimfield.js": {
+   "study": "61e0e359d1c9026c6065e56fc785d2acb69129237c99de5ff4c3a1e815553c7f",
+   "vendored": "5716903b96ea2ce33fc0b7670f121bad95756d48878946ed81540ba8e350852a",
+   "edit": "with { type: 'json' } on the JSON import"
+  },
+  "rim.js": {
+   "study": "55fa26c64283e2506253b79c124045473ddf6b86fcd28be9764f6e7ccdaf7704",
+   "vendored": "55fa26c64283e2506253b79c124045473ddf6b86fcd28be9764f6e7ccdaf7704"
+  },
+  "glyphs.js": {
+   "study": "d40ecb8a1a93dd24ad9b182fdac5c6090e0261307d30dd4682bffefabb42f6a5",
+   "vendored": "d40ecb8a1a93dd24ad9b182fdac5c6090e0261307d30dd4682bffefabb42f6a5"
+  },
+  "pixel.js": {
+   "study": "2a2599966fe4f90dfe15684808143cfd0fda6fdb31c349ebacb9a2d11960527e",
+   "vendored": "2a2599966fe4f90dfe15684808143cfd0fda6fdb31c349ebacb9a2d11960527e"
+  },
+  "frame.js": {
+   "study": "71a9611873f615aa5476f28939f11e312cfc3bcb54228731a9bf5adec5509350",
+   "vendored": "71a9611873f615aa5476f28939f11e312cfc3bcb54228731a9bf5adec5509350"
+  },
+  "color.js": {
+   "study": "da68e05ac1701cc5f69976648a54cb9a1579dc14507af8d860b40e5b99ea9459",
+   "vendored": "da68e05ac1701cc5f69976648a54cb9a1579dc14507af8d860b40e5b99ea9459"
+  },
+  "glfield.js": {
+   "study": "ac134d596e1271ebcd2c847291aabfa87edaff60b5c42d71bbbba98a571d5927",
+   "vendored": "ac134d596e1271ebcd2c847291aabfa87edaff60b5c42d71bbbba98a571d5927"
+  },
+  "page.js": {
+   "study": "a09bb8ee14cfeddd33e00e720ac252b109dfba58d9b308c838b1ae12b7682bc5",
+   "vendored": "af712a70f5c971377539cfaa3d5ae5179d7debe076e67be6fbeee683c8dca2bc",
+   "edit": "with { type: 'json' } on the JSON import"
+  },
+  "rim.json": {
+   "study": "2e2db71217c5e8fee6f3227d0fed7de640d1695a7c907050433370bb7defff00",
+   "vendored": "2e2db71217c5e8fee6f3227d0fed7de640d1695a7c907050433370bb7defff00"
+  },
+  "glyph.json": {
+   "study": "9b175c2ed2766952e3bf84ef164480b8c4a6354f1909e4f41594274458c9a768",
+   "vendored": "9b175c2ed2766952e3bf84ef164480b8c4a6354f1909e4f41594274458c9a768"
+  },
+  "page.json": {
+   "study": "a36f69e175b6ac57a42af3a5111f794bbda7ecc739bc2e0e25ad501118459e39",
+   "vendored": "a36f69e175b6ac57a42af3a5111f794bbda7ecc739bc2e0e25ad501118459e39"
+  }
+ },
+ "tests": {
+  "cells.test.js": {
+   "carriedAs": "tests/toggle-cells.test.mjs",
+   "imports": 4,
+   "withoutImports": "999acabc7537e6f0756fa1299fce5ab66c644c7ce510902a807f0935685e2f2c"
+  },
+  "drag.test.js": {
+   "carriedAs": "tests/toggle-drag.test.mjs",
+   "imports": 4,
+   "withoutImports": "ae79b07f04f4cdf68703a733d5a230a81a36bc96cd72ca58097a4808dd846502"
+  },
+  "dragaim.test.js": {
+   "carriedAs": "tests/toggle-dragaim.test.mjs",
+   "imports": 3,
+   "withoutImports": "f3196f7853ad401c10bd9bec79d1af77e26a82589565ddd7999b6fa56106da5a"
+  },
+  "draglag.test.js": {
+   "carriedAs": "tests/toggle-draglag.test.mjs",
+   "imports": 3,
+   "withoutImports": "28f8be4fa096a4b602ee0707527fb76157b3aec9b0998893d61c4f4313a87184"
+  },
+  "frame.test.js": {
+   "carriedAs": "tests/toggle-frame.test.mjs",
+   "imports": 2,
+   "withoutImports": "dce60f000282b87faff6e6cc6508875f2eaeade4c6e51d9323dd648b179fc24e"
+  },
+  "glfield.test.js": {
+   "carriedAs": "tests/toggle-glfield.test.mjs",
+   "imports": 4,
+   "withoutImports": "1955f27fba5c478ea1d233a74697ae48155a30120f78b949f06648fd28cbfc97"
+  },
+  "glyphs.test.js": {
+   "carriedAs": "tests/toggle-glyphs.test.mjs",
+   "imports": 6,
+   "withoutImports": "976ee52b90308581c5ce57e0805de190da1fe5580a5783aab5ecef4190cc4612"
+  },
+  "objects.test.js": {
+   "carriedAs": "tests/toggle-objects.test.mjs",
+   "imports": 6,
+   "withoutImports": "8add3aa8da3218bb2a8b69489b578dd8c24f4d1af091b20e32f5a5f27311b35e"
+  },
+  "page.test.js": {
+   "carriedAs": "tests/toggle-page.test.mjs",
+   "imports": 3,
+   "withoutImports": "1935a0490482903e62d8eb1764550fa80aae2e6124f16d4dc9a0f338733f06d0"
+  },
+  "reclick.test.js": {
+   "carriedAs": "tests/toggle-reclick.test.mjs",
+   "imports": 2,
+   "withoutImports": "8c3617636c68554eb611c9b389a5dd8bc13f17a0f55bcf2985f0cbbdfc3a2f8f"
+  },
+  "release.test.js": {
+   "carriedAs": "tests/toggle-release.test.mjs",
+   "imports": 3,
+   "withoutImports": "1916f244058b30bdaf9408ce93852830cd60db2f2fde8eb3480796a405796499"
+  },
+  "rim.test.js": {
+   "carriedAs": "tests/toggle-rim.test.mjs",
+   "imports": 2,
+   "withoutImports": "53b7ef62b8cb7acfe30f975424f1586670620c8030985c83a0f6bf2a1819df2b"
+  },
+  "rimfield.test.js": {
+   "carriedAs": "tests/toggle-rimfield.test.mjs",
+   "imports": 3,
+   "withoutImports": "68001cdddd6093d9a71ece30d751ffc4727ab2959d026d39dcf7e3b2ca3583d7"
+  },
+  "transition.test.js": {
+   "carriedAs": "tests/toggle-transition.test.mjs",
+   "imports": 3,
+   "withoutImports": "c41232b284a138e56cbf84900c4f27ce2ff72698afbc1827dcfd72e1e803e2de"
+  }
+ },
+ "tables": {
+  "drag.json": "2153d25341d3c721e30accc8c3ac8e9c9775bf0684cbf38e83a339c91de5ab5c",
+  "drag_light.json": "ab0c8b8385569012f81ad3aa75bf527e6aac5d9efcdcd69fa8d0490e5b281947"
+ },
+ "fixtures": {
+  "recordedWith": {
+   "browser": "chromium 140.0.7339.186",
+   "args": [
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader"
+   ],
+   "renderer": "gl",
+   "server": "the study's own vite, port 5191"
+  },
+  "motion": "motion.json",
+  "files": {
+   "canvas/2x-day-rest-cells.png": {
+    "dpr": 2,
+    "from": "day",
+    "ms": null,
+    "layer": "cells",
+    "width": 270,
+    "height": 270
+   },
+   "canvas/2x-day-rest-rim.png": {
+    "dpr": 2,
+    "from": "day",
+    "ms": null,
+    "layer": "rim",
+    "width": 830,
+    "height": 544
+   },
+   "canvas/2x-day-rest-rimfar.png": {
+    "dpr": 2,
+    "from": "day",
+    "ms": null,
+    "layer": "rimfar",
+    "width": 208,
+    "height": 136
+   },
+   "canvas/2x-night-rest-cells.png": {
+    "dpr": 2,
+    "from": "night",
+    "ms": null,
+    "layer": "cells",
+    "width": 270,
+    "height": 270
+   },
+   "canvas/2x-night-rest-rim.png": {
+    "dpr": 2,
+    "from": "night",
+    "ms": null,
+    "layer": "rim",
+    "width": 830,
+    "height": 544
+   },
+   "canvas/2x-night-rest-rimfar.png": {
+    "dpr": 2,
+    "from": "night",
+    "ms": null,
+    "layer": "rimfar",
+    "width": 208,
+    "height": 136
+   },
+   "canvas/2x-day-135-cells.png": {
+    "dpr": 2,
+    "from": "day",
+    "ms": 135,
+    "layer": "cells",
+    "width": 270,
+    "height": 270
+   },
+   "canvas/2x-day-135-rim.png": {
+    "dpr": 2,
+    "from": "day",
+    "ms": 135,
+    "layer": "rim",
+    "width": 830,
+    "height": 544
+   },
+   "canvas/2x-day-135-rimfar.png": {
+    "dpr": 2,
+    "from": "day",
+    "ms": 135,
+    "layer": "rimfar",
+    "width": 208,
+    "height": 136
+   },
+   "canvas/2x-day-250-cells.png": {
+    "dpr": 2,
+    "from": "day",
+    "ms": 250,
+    "layer": "cells",
+    "width": 270,
+    "height": 270
+   },
+   "canvas/2x-day-250-rim.png": {
+    "dpr": 2,
+    "from": "day",
+    "ms": 250,
+    "layer": "rim",
+    "width": 830,
+    "height": 544
+   },
+   "canvas/2x-day-250-rimfar.png": {
+    "dpr": 2,
+    "from": "day",
+    "ms": 250,
+    "layer": "rimfar",
+    "width": 208,
+    "height": 136
+   },
+   "canvas/2x-night-135-cells.png": {
+    "dpr": 2,
+    "from": "night",
+    "ms": 135,
+    "layer": "cells",
+    "width": 270,
+    "height": 270
+   },
+   "canvas/2x-night-135-rim.png": {
+    "dpr": 2,
+    "from": "night",
+    "ms": 135,
+    "layer": "rim",
+    "width": 830,
+    "height": 544
+   },
+   "canvas/2x-night-135-rimfar.png": {
+    "dpr": 2,
+    "from": "night",
+    "ms": 135,
+    "layer": "rimfar",
+    "width": 208,
+    "height": 136
+   },
+   "canvas/2x-night-250-cells.png": {
+    "dpr": 2,
+    "from": "night",
+    "ms": 250,
+    "layer": "cells",
+    "width": 270,
+    "height": 270
+   },
+   "canvas/2x-night-250-rim.png": {
+    "dpr": 2,
+    "from": "night",
+    "ms": 250,
+    "layer": "rim",
+    "width": 830,
+    "height": 544
+   },
+   "canvas/2x-night-250-rimfar.png": {
+    "dpr": 2,
+    "from": "night",
+    "ms": 250,
+    "layer": "rimfar",
+    "width": 208,
+    "height": 136
+   },
+   "canvas/1x-day-rest-cells.png": {
+    "dpr": 1,
+    "from": "day",
+    "ms": null,
+    "layer": "cells",
+    "width": 135,
+    "height": 135
+   },
+   "canvas/1x-day-rest-rim.png": {
+    "dpr": 1,
+    "from": "day",
+    "ms": null,
+    "layer": "rim",
+    "width": 415,
+    "height": 272
+   },
+   "canvas/1x-day-rest-rimfar.png": {
+    "dpr": 1,
+    "from": "day",
+    "ms": null,
+    "layer": "rimfar",
+    "width": 208,
+    "height": 136
+   },
+   "canvas/1x-night-rest-cells.png": {
+    "dpr": 1,
+    "from": "night",
+    "ms": null,
+    "layer": "cells",
+    "width": 135,
+    "height": 135
+   },
+   "canvas/1x-night-rest-rim.png": {
+    "dpr": 1,
+    "from": "night",
+    "ms": null,
+    "layer": "rim",
+    "width": 415,
+    "height": 272
+   },
+   "canvas/1x-night-rest-rimfar.png": {
+    "dpr": 1,
+    "from": "night",
+    "ms": null,
+    "layer": "rimfar",
+    "width": 208,
+    "height": 136
+   },
+   "canvas/3x-day-rest-cells.png": {
+    "dpr": 3,
+    "from": "day",
+    "ms": null,
+    "layer": "cells",
+    "width": 405,
+    "height": 405
+   },
+   "canvas/3x-day-rest-rim.png": {
+    "dpr": 3,
+    "from": "day",
+    "ms": null,
+    "layer": "rim",
+    "width": 1245,
+    "height": 816
+   },
+   "canvas/3x-day-rest-rimfar.png": {
+    "dpr": 3,
+    "from": "day",
+    "ms": null,
+    "layer": "rimfar",
+    "width": 208,
+    "height": 136
+   },
+   "canvas/3x-night-rest-cells.png": {
+    "dpr": 3,
+    "from": "night",
+    "ms": null,
+    "layer": "cells",
+    "width": 405,
+    "height": 405
+   },
+   "canvas/3x-night-rest-rim.png": {
+    "dpr": 3,
+    "from": "night",
+    "ms": null,
+    "layer": "rim",
+    "width": 1245,
+    "height": 816
+   },
+   "canvas/3x-night-rest-rimfar.png": {
+    "dpr": 3,
+    "from": "night",
+    "ms": null,
+    "layer": "rimfar",
+    "width": 208,
+    "height": 136
+   },
+   "composite/day-rest-on-EEEAE3.png": {
+    "dpr": 2,
+    "from": "day",
+    "ms": null,
+    "ground": "#EEEAE3",
+    "width": 1070,
+    "height": 784,
+    "clip": {
+     "x": 899,
+     "y": 140,
+     "width": 535,
+     "height": 392
+    }
+   },
+   "composite/night-rest-on-1D1B19.png": {
+    "dpr": 2,
+    "from": "night",
+    "ms": null,
+    "ground": "#1D1B19",
+    "width": 1070,
+    "height": 784,
+    "clip": {
+     "x": 899,
+     "y": 140,
+     "width": 535,
+     "height": 392
+    }
+   },
+   "composite/day-135-on-EEEAE3.png": {
+    "dpr": 2,
+    "from": "day",
+    "ms": 135,
+    "ground": "#EEEAE3",
+    "width": 1070,
+    "height": 784,
+    "clip": {
+     "x": 899,
+     "y": 140,
+     "width": 535,
+     "height": 392
+    }
+   },
+   "composite/day-135-on-1D1B19.png": {
+    "dpr": 2,
+    "from": "day",
+    "ms": 135,
+    "ground": "#1D1B19",
+    "width": 1070,
+    "height": 784,
+    "clip": {
+     "x": 899,
+     "y": 140,
+     "width": 535,
+     "height": 392
+    }
+   },
+   "composite/day-250-on-EEEAE3.png": {
+    "dpr": 2,
+    "from": "day",
+    "ms": 250,
+    "ground": "#EEEAE3",
+    "width": 1070,
+    "height": 784,
+    "clip": {
+     "x": 899,
+     "y": 140,
+     "width": 535,
+     "height": 392
+    }
+   },
+   "composite/day-250-on-1D1B19.png": {
+    "dpr": 2,
+    "from": "day",
+    "ms": 250,
+    "ground": "#1D1B19",
+    "width": 1070,
+    "height": 784,
+    "clip": {
+     "x": 899,
+     "y": 140,
+     "width": 535,
+     "height": 392
+    }
+   },
+   "composite/night-135-on-EEEAE3.png": {
+    "dpr": 2,
+    "from": "night",
+    "ms": 135,
+    "ground": "#EEEAE3",
+    "width": 1070,
+    "height": 784,
+    "clip": {
+     "x": 899,
+     "y": 140,
+     "width": 535,
+     "height": 392
+    }
+   },
+   "composite/night-135-on-1D1B19.png": {
+    "dpr": 2,
+    "from": "night",
+    "ms": 135,
+    "ground": "#1D1B19",
+    "width": 1070,
+    "height": 784,
+    "clip": {
+     "x": 899,
+     "y": 140,
+     "width": 535,
+     "height": 392
+    }
+   },
+   "composite/night-250-on-EEEAE3.png": {
+    "dpr": 2,
+    "from": "night",
+    "ms": 250,
+    "ground": "#EEEAE3",
+    "width": 1070,
+    "height": 784,
+    "clip": {
+     "x": 899,
+     "y": 140,
+     "width": 535,
+     "height": 392
+    }
+   },
+   "composite/night-250-on-1D1B19.png": {
+    "dpr": 2,
+    "from": "night",
+    "ms": 250,
+    "ground": "#1D1B19",
+    "width": 1070,
+    "height": 784,
+    "clip": {
+     "x": 899,
+     "y": 140,
+     "width": 535,
+     "height": 392
+    }
+   }
+  }
+ },
+ "edges": {
+  "note": "largest alpha (0-255) on the outermost ring of pixels of every rim and far-rim canvas; \"Nothing at the canvases' edges\" holds each at most 1",
+  "max": 3,
+  "byCanvas": {
+   "canvas/2x-day-rest-rim.png": 0,
+   "canvas/2x-day-rest-rimfar.png": 0,
+   "canvas/2x-night-rest-rim.png": 0,
+   "canvas/2x-night-rest-rimfar.png": 2,
+   "canvas/2x-day-135-rim.png": 0,
+   "canvas/2x-day-135-rimfar.png": 1,
+   "canvas/2x-day-250-rim.png": 0,
+   "canvas/2x-day-250-rimfar.png": 3,
+   "canvas/2x-night-135-rim.png": 0,
+   "canvas/2x-night-135-rimfar.png": 1,
+   "canvas/2x-night-250-rim.png": 0,
+   "canvas/2x-night-250-rimfar.png": 0,
+   "canvas/1x-day-rest-rim.png": 0,
+   "canvas/1x-day-rest-rimfar.png": 0,
+   "canvas/1x-night-rest-rim.png": 0,
+   "canvas/1x-night-rest-rimfar.png": 2,
+   "canvas/3x-day-rest-rim.png": 0,
+   "canvas/3x-day-rest-rimfar.png": 0,
+   "canvas/3x-night-rest-rim.png": 0,
+   "canvas/3x-night-rest-rimfar.png": 2
+  }
+ }
+}

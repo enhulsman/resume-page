@@ -14,6 +14,7 @@ import site from '../src/config/site.ts';
 import { homeSections, siteNav } from '../src/config/home.ts';
 import { pageWords } from '../src/config/pages.ts';
 import { pageLights } from '../src/config/glass.ts';
+import { turn } from './lib/look.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:4321';
 const W = pageWords.contact;
@@ -170,10 +171,11 @@ test('The fields: labelled required name, email, message; the honeypot unseen; e
   assert.deepEqual(f.button, { text: W.send, type: 'submit', inside: true });
   assert.equal(f.button.text, 'Send Message');
   assert.deepEqual(f.status, { role: 'status', inside: true });
-  // Turnstile rendered explicitly, in its light theme (the inline script, unchanged)
+  // Turnstile rendered explicitly, by day in its light theme (the look's, since openspec day-night:
+  // stone-contact "The verification widget follows the look" is tests/day-night-look.e2e.mjs)
   const src = await page.locator('script[src*="challenges.cloudflare.com"]').getAttribute('src');
   assert.match(src, /render=explicit/);
-  assert.match(await page.content(), /theme: 'light'/);
+  assert.equal(await page.evaluate(() => window.__turnstileTheme), 'light');
 });
 
 test('A send, mocked: one POST with the fields, elapsed and the token; "Sending..." while it waits; then the success text', async () => {
@@ -221,7 +223,8 @@ test('A failed send: the error in the status line, data-kind="error", in --glass
  * Every text of the window (title, labels, typed text, button, status line) with its own colour, the
  * window's text made transparent at once, one screenshot; each text's lowest contrast against the
  * pixels behind it (an input's content box, every other element's own text), and each input's
- * outline (its darkest edge pixels) against the pixels just outside it.
+ * outline (its edge pixels that stand out most: the darkest by day, the palest by night) against the
+ * pixels just outside it.
  */
 async function measure() {
   // the pointer rests in the bar, off the window (a hover state is not what is measured)
@@ -272,8 +275,10 @@ async function measure() {
       let min = 99;
       for (let k = 0; k <= 4; k++) {
         const px = x0 + ((x1 - x0) * k) / 4;
-        const band = [0, 1, 2].map((dy) => at(px, Math.floor(top) + dy)).sort((p, q) => L(p) - L(q))[0];
-        min = Math.min(min, ratio(band, at(px, Math.floor(top) - 3)));
+        // the outline's pixel: the band pixel that stands out most from just outside it (the darkest
+        // by day, the palest by night, where the ring is pale on dark glass)
+        const out = at(px, Math.floor(top) - 3);
+        min = Math.min(min, Math.max(...[0, 1, 2].map((dy) => ratio(at(px, Math.floor(top) + dy), out))));
       }
       return { id, ratio: +min.toFixed(2) };
     });
@@ -297,41 +302,59 @@ test('A failed send within 5 s of a success: the error stays once the success\'s
   assert.equal(await page.getAttribute('#statusMessage', 'data-kind'), 'error');
 });
 
-test('Measured: at 1440 and 390, every text in the window at 4.5:1 (title, labels, typed text, button, the success and the error) and every input outline at 3:1', async () => {
+// By day and then by night, the look switched in the same page (openspec day-night, task 4.3:
+// stone-contact "Measured" and "Focus").
+test('Measured: at 1440 and 390, every text in the window at 4.5:1 (title, labels, typed text, button, the success and the error) and every input outline at 3:1, by day and by night', async () => {
   const report = [];
   for (const w of [1440, 390]) {
     await width(w);
-    // the success, then the fields filled again (a sent form resets), measured at once
-    await fill();
-    await send(ok);
-    await fill();
-    const sent = await measure();
-    // the error, the fields still filled
-    await send(fail);
-    const failed = await measure();
-    for (const [state, m] of [['sent', sent], ['error', failed]]) {
-      const sels = m.texts.map((t) => t.sel);
-      for (const need of ['.glass-title', 'label[for=name]', 'label[for=email]', 'label[for=message]', '#name text', '#email text', '#message text', '.submit-text', '#statusMessage']) assert.ok(sels.includes(need), `${w} ${state}: ${need} measured (${sels.join(', ')})`);
-      for (const t of m.texts) report.push({ w, state, ...t, ok: !t.out && t.ratio >= 4.5 });
-      for (const o of m.outlines) report.push({ w, state, sel: `${o.id} outline`, ratio: o.ratio, ok: o.ratio >= 3 });
+    for (const look of ['day', 'night']) {
+      await turn(page, look);
+      // the success, then the fields filled again (a sent form resets), measured at once
+      await fill();
+      await send(ok);
+      await fill();
+      const sent = await measure();
+      // the error, the fields still filled
+      await send(fail);
+      const failed = await measure();
+      for (const [state, m] of [['sent', sent], ['error', failed]]) {
+        const sels = m.texts.map((t) => t.sel);
+        for (const need of ['.glass-title', 'label[for=name]', 'label[for=email]', 'label[for=message]', '#name text', '#email text', '#message text', '.submit-text', '#statusMessage']) assert.ok(sels.includes(need), `${w} ${look} ${state}: ${need} measured (${sels.join(', ')})`);
+        for (const t of m.texts) report.push({ w, look, state, ...t, ok: !t.out && t.ratio >= 4.5 });
+        for (const o of m.outlines) report.push({ w, look, state, sel: `${o.id} outline`, ratio: o.ratio, ok: o.ratio >= 3 });
+      }
     }
+    await turn(page, 'day');
   }
   await width(1440);
   const bad = report.filter((r) => !r.ok);
   assert.deepEqual(bad, [], JSON.stringify(report));
 });
 
-test('Focus: the Name input, reached with Tab, draws a 2 px ring in the ink', async () => {
+test('Focus: the Name input, reached with Tab, draws a 2 px ring in the ink of the look in force, by day and by night', async () => {
   await width(1440);
-  await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
-  let n = 0;
-  while (n < 30 && (await page.evaluate(() => document.activeElement?.id)) !== 'name') { await page.keyboard.press('Tab'); n++; }
-  assert.equal(await page.evaluate(() => document.activeElement?.id), 'name', 'Tab reaches Name');
-  // overzicht's reduced-motion rule gives every change a 0.01 ms transition: read it a frame later
-  await frames(2);
-  const r = await page.locator('#name').evaluate((el) => { const cs = getComputedStyle(el); return { shadow: cs.boxShadow, outline: [cs.outlineStyle, cs.outlineWidth, cs.outlineColor] }; });
-  const ring = r.shadow.includes(`${INK} 0px 0px 0px 2px`) || (r.outline[0] !== 'none' && r.outline[1] === '2px' && r.outline[2] === INK);
-  assert.ok(ring, JSON.stringify(r));
+  for (const look of ['day', 'night']) {
+    await turn(page, look);
+    await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+    let n = 0;
+    while (n < 30 && (await page.evaluate(() => document.activeElement?.id)) !== 'name') { await page.keyboard.press('Tab'); n++; }
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'name', `${look}: Tab reaches Name`);
+    // overzicht's reduced-motion rule gives every change a 0.01 ms transition: read once none runs
+    // (two frames were not always enough on a busy machine: the ring was once read at 1.885 px)
+    await frames(2);
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition && a.playState === 'running'));
+    const r = await page.locator('#name').evaluate((el) => {
+      const cs = getComputedStyle(el), probe = document.createElement('span');
+      probe.style.color = 'var(--stone-ink)'; document.body.append(probe);
+      const ink = getComputedStyle(probe).color; probe.remove();
+      return { ink, shadow: cs.boxShadow, outline: [cs.outlineStyle, cs.outlineWidth, cs.outlineColor] };
+    });
+    assert.equal(r.ink, look === 'night' ? 'rgb(238, 234, 227)' : INK, `${look}: the look's ink`);
+    const ring = r.shadow.includes(`${r.ink} 0px 0px 0px 2px`) || (r.outline[0] !== 'none' && r.outline[1] === '2px' && r.outline[2] === r.ink);
+    assert.ok(ring, `${look}: ${JSON.stringify(r)}`);
+  }
+  await turn(page, 'day');
 });
 
 test('Gone: no stamp, no transmittal, no mail line', async () => {

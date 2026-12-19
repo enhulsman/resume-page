@@ -23,6 +23,25 @@ export const SPILL_A = 0.76;
 export const PHONE_GAIN = 1.9;
 /** The mouse's light at the pointer. */
 export const HOVER_A = 0.5;
+/**
+ * At equal light a card's layer is at least 1.25 times as strong by night, capped at full strength
+ * (day-night, design decision 6). Day and night follow their own light amounts. In the 2.4 s desktop
+ * still, each night rest layer also reaches 1.25 times its day strength. Henk needs the largest gain
+ * there, about 1.647, because his lamp is dimmer in the night still.
+ */
+export const NIGHT_GAIN = 1.7;
+/** The gain of the look: 1 by day, NIGHT_GAIN by night. */
+export const lookGain = (look) => (look === 'night' ? NIGHT_GAIN : 1);
+/**
+ * The mouse's light by night. The single-card estimate uses 0.62 of a layer's strength in the
+ * name's box, based on the centre being at least 0.30 radii below the box from 360 to 1920 px wide.
+ * A fully visible phone card can still reach full strength at rest with the 1.7 gain. With Henk's
+ * blue over the grey and the same blue from the mouse, 0.35 gives 4.60:1, 0.40 gives 4.52:1 and the
+ * day's 0.50 gives 4.36:1. So 0.35 is the highest 0.05 step that clears 4.55:1 in this estimate.
+ */
+export const HOVER_NIGHT = 0.35;
+/** The mouse's light in the look. */
+export const hoverA = (look) => (look === 'night' ? HOVER_NIGHT : HOVER_A);
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
@@ -34,6 +53,11 @@ export const cardIn = (i, t) => outCubic((t - START(i)) / FADE);
 export const glowIn = (i, t) => smooth((t - START(i) - GLOW_DELAY) / GLOW);
 /** The resting tint for a light at `amount` (0 its dimmest, 1 its brightest). */
 export const restLevel = (amount) => REST * (0.5 + 0.5 * amount);
+/**
+ * The strength of one card's layer on the name: its spill k (spillK), the share `seen` of the card in
+ * view (a phone's row), the place's `gain` (a phone's) and the look's; never above full.
+ */
+export const spillA = (k, seen, gain, look = 'day') => Math.min(1, SPILL_A * k * seen ** 1.5 * gain * lookGain(look));
 /** A card's spill at arrival time t, its light at `amount`: 0 before, 1 at the peak, then its rest. */
 export function spillK(t, amount) {
   const s = smooth((t - SETTLE[0]) / SETTLE[1]);
@@ -43,12 +67,21 @@ export function spillK(t, amount) {
 /**
  * How much light a card shows over its loop, in n samples: 0 at its dimmest, 1 at its brightest
  * (a light that barely changes stays 1). Upper parts of the card, nearest the name, weigh most.
- * Computed at build time (Hero.astro renders it as data-amount).
+ * By night from the card's night set (its ground, tune, wash and distance over the day's shape, as
+ * glass.ts `lightSet` builds it). Computed at build time (Hero.astro renders it as data-amount and
+ * data-amount-night).
  */
-export function loopAmounts(card, n = 40) {
+export function loopAmounts(card, look = 'day', n = 40) {
+  if (typeof look === 'number') [look, n] = ['day', look];
+  let s = card;
+  if (look === 'night') {
+    const ns = card.night;
+    if (!ns) throw new Error(`arrival-model: ${card.id ?? 'a card'} has no night set`);
+    s = { base: ns.base, tune: ns.tune ?? card.tune, wash: ns.wash, distance: ns.distance ?? card.distance };
+  }
   const row = [];
   for (let k = 0; k < n; k++) {
-    const st = cardState(card.light, (PERIOD * k) / n, card.base, card.tune, card.distance, card.wash);
+    const st = cardState(card.light, (PERIOD * k) / n, s.base, s.tune, s.distance, s.wash);
     let sum = 0, w = 0;
     for (let y = 30; y <= 290; y += 26) for (let x = 20; x <= 276; x += 32) {
       const F = fieldAt(st, x, y), wy = 1.6 - y / 290;

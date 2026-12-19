@@ -1,0 +1,110 @@
+/* Night sketches (pictures only, nothing ships): one sheet, three value sets. shoot.mjs adds it and
+   night.mjs sets html[data-night] and rewrites the panes' data attributes. */
+astro-dev-toolbar { display: none !important; }
+
+html[data-night] { color-scheme: dark; --stone: var(--n-ground); --stone-ink: var(--n-ink); --stone-ink-2: var(--n-ink-2); --stone-hair: var(--n-hair);
+  --sheet: var(--n-ground); --ink: var(--n-ink); --hair: var(--n-hair);
+  --ink-2: var(--n-ink-2); --faint: var(--n-faint); --label: var(--n-quiet); --red: var(--n-red); }
+
+/* A: lamps. Warm basalt; dark glass; the lights are the lamps and reach the stone under them */
+html[data-night="a"] { --n-ground: #1D1B19; --n-ink: #EEEAE3; --n-ink-2: #C7C1B7; --n-hair: #3A3631; --n-quiet: #A69E93; --n-faint: #6F685F; --n-red: #E4573C;
+  --n-glass: 46 42 38; --n-glass-a: 0.46; --n-glass-text: #DDD7CD; --n-glass-quiet: #B8B0A4; --n-glass-red: #F2937C; --n-spill: 0.5; --n-glow: 1; }
+/* B: lit windows. Dusk slate; the glass keeps its daylight body and its dark ink */
+html[data-night="b"] { --n-ground: #25292F; --n-ink: #ECE8E1; --n-ink-2: #C3C6CA; --n-hair: #3D444E; --n-quiet: #A3A9B0; --n-faint: #6B737D; --n-red: #EA6A50; --n-glow: 0.8; }
+/* C: far lights. The toggle's own night ground; the lights sit far behind the glass, soft and low */
+html[data-night="c"] { --n-ground: #141416; --n-ink: #ECECEE; --n-ink-2: #BDBDC4; --n-hair: #2B2B31; --n-quiet: #9A9AA3; --n-faint: #5E5E66; --n-red: #E4573C;
+  --n-glass: 30 30 35; --n-glass-a: 0.55; --n-glass-text: #D8D8DD; --n-glass-quiet: #AEAEB6; --n-glass-red: #F2937C; --n-spill: 0; --n-glow: 0.55; }
+
+/* greys written as literals on stone */
+html[data-night] .art-label, html[data-night] .art-facts dt, html[data-night] .art-others time, html[data-night] .cv-note,
+html[data-night] .aw-rules .how { color: var(--n-quiet) !important; }
+html[data-night] .art .prose ul li::marker, html[data-night] .art .prose ol li::marker { color: var(--n-quiet); }
+html[data-night] .bar a.bar-cta:hover, html[data-night] .cv-actions .cv-main:hover, html[data-night] .ct-send:hover { background: var(--n-ink-2); }
+html[data-night] .glass-glow, html[data-night] .page-light { opacity: var(--n-glow); }
+
+/* ---- dark glass (A and C) ---- */
+html[data-glass-night="dark"] { --glass-ink-quiet: var(--n-glass-quiet); --glass-ink-red: var(--n-glass-red); }
+html[data-glass-night="dark"] .glass-card, html[data-glass-night="dark"] .pc {
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.5), 0 26px 46px -22px rgb(var(--spill-c, 0 0 0) / var(--n-spill)), 0 14px 28px -18px rgb(0 0 0 / 0.6);
+}
+html[data-glass-night="dark"] .pc .pc-pane, html[data-glass-night="dark"] .glass-card.mini { box-shadow: none; }
+html[data-glass-night="dark"] .glass-card::after, html[data-glass-night="dark"] .pc::after {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 1px 0 0 rgb(255 255 255 / 0.06), inset -1px 0 0 rgb(255 255 255 / 0.06),
+    inset 0 -1px 0 rgb(0 0 0 / 0.35), inset 0 0 9px 1px rgb(255 255 255 / 0.03);
+}
+html[data-glass-night="dark"] .glass-window {
+  background: rgb(var(--n-glass) / var(--n-glass-a));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15), inset 0 0 0 1px rgb(255 255 255 / 0.06), inset 0 -1px 0 rgb(0 0 0 / 0.3),
+    0 1px 2px rgb(0 0 0 / 0.3), 0 30px 60px -28px rgb(0 0 0 / 0.75);
+}
+html[data-glass-night="dark"] .glass-window.pj-window { background: rgb(var(--n-glass) / calc(var(--n-glass-a) - 0.08)); }
+html[data-glass-night="dark"] .glass-window::before { background: linear-gradient(115deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 34%, rgb(255 255 255 / 0) 70%, rgb(255 255 255 / 0.03)); }
+html[data-glass-night="dark"] .glass-window::after { opacity: 0.16; }
+html[data-glass-night="dark"] .glass-bar { border-bottom-color: rgb(255 255 255 / 0.07); }
+html[data-glass-night="dark"] .glass-dots i { background: rgb(255 255 255 / 0.16); box-shadow: none; }
+html[data-glass-night="dark"] [data-glass="frosted"] .term-body, html[data-glass-night="dark"] [data-glass="frosted"] .term-body .text-theme-secondary,
+html[data-glass-night="dark"] [data-glass="frosted"] .pw-text, html[data-glass-night="dark"] .art .prose .art-code pre, html[data-glass-night="dark"] .art .prose .art-code pre *,
+html[data-glass-night="dark"] .ct-row label, html[data-glass-night="dark"] .ct #statusMessage { color: var(--n-glass-text) !important; }
+html[data-glass-night="dark"] [data-glass="frosted"] .aw-work, html[data-glass-night="dark"] [data-glass="frosted"] .pw-quiet { color: var(--n-glass-quiet); }
+html[data-glass-night="dark"] .anna-window .msg.joris .text { background: rgb(255 255 255 / 0.07); }
+html[data-glass-night="dark"] .anna-window .msg.anna .text { background: rgb(255 255 255 / 0.11); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+html[data-glass-night="dark"] .anna-window .aw-work.settled .aw-dot { background: rgb(255 255 255 / 0.3); }
+html[data-glass-night="dark"] .anna-window .aw-steps, html[data-glass-night="dark"] .anna-window [class*="aw-"][style] { box-shadow: none; }
+html[data-glass-night="dark"] .pj-window .sgl-alert { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); }
+html[data-glass-night="dark"] .pj-window .sgl-msg.henk p { background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+html[data-glass-night="dark"] .pj-window .sgl-msg.me p { background: rgb(64 104 190 / 0.9); }
+html[data-glass-night="dark"] .pj-window .tui-head, html[data-glass-night="dark"] .pj-window .tui-foot { border-color: rgb(255 255 255 / 0.14); }
+html[data-glass-night="dark"] .pj-window .tui-vv li.hl { background: rgb(255 255 255 / 0.09); }
+html[data-glass-night="dark"] .ct-row input, html[data-glass-night="dark"] .ct-row textarea { background: rgb(255 255 255 / 0.06); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.45); }
+/* A: the name is stone, not white: the four lamps light it from below (the site's own spill, stronger by night) */
+html[data-night="a"] .hero-name { color: #C9C2B6; }
+html[data-night="a"] .hero-name::after { display: block !important; background-image:
+  radial-gradient(34% 62% at 18% 112%, rgb(255 150 70 / 0.46), rgb(238 92 30 / 0) 100%),
+  radial-gradient(34% 62% at 57% 112%, rgb(110 160 255 / 0.36), rgb(40 110 235 / 0) 100%),
+  radial-gradient(30% 62% at 97% 112%, rgb(255 140 110 / 0.4), rgb(240 78 70 / 0) 100%); }
+
+/* ---- lit windows (B): everything on glass keeps the day's inks ---- */
+html[data-glass-night="day"] .glass-card, html[data-glass-night="day"] .pc, html[data-glass-night="day"] [data-glass="frosted"] {
+  --stone-ink: #111110; --stone-ink-2: #2a2826; --stone-hair: #D3CCC1; --ink: #111110; --ink-2: #4A453F; --hair: #D3CCC1; --faint: #A39B90; --label: #5C5650; --red: #B8301A;
+  color: #111110;
+}
+html[data-glass-night="day"] .glass-window { background: rgb(246 242 235 / 0.84); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 0 0 1px rgb(255 255 255 / 0.45), 0 30px 70px -30px rgb(0 0 0 / 0.7); }
+html[data-glass-night="day"] .glass-window.pj-window { background: rgb(246 242 235 / 0.8); }
+html[data-glass-night="day"] .glass-card, html[data-glass-night="day"] .pc { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2), 0 18px 40px -20px rgb(0 0 0 / 0.7); }
+
+/* ---- placement mocks: the toggle as a picture of itself at rest (sprite-*.png), track 295 x 152 ---- */
+.tg { position: relative; display: block; width: 295px; height: 152px; flex: none; }
+.tg img { position: absolute; left: -120px; top: -120px; width: 535px; height: 392px; max-width: none; pointer-events: none; }
+.tg-bar { width: 88.5px; height: 45.6px; }
+.tg-bar img { left: -36px; top: -36px; width: 160.5px; height: 117.6px; }
+.tg-half { width: 147.5px; height: 76px; }
+.tg-half img { left: -60px; top: -60px; width: 267.5px; height: 196px; }
+.foot.tg-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding: 52px 0 48px; }
+.foot.tg-foot .tg { margin: 0 6px 6px 0; }
+@media (max-width: 760px) {
+  .foot.tg-foot { flex-direction: column-reverse; align-items: flex-start; gap: 56px; padding: 72px 0 44px; }
+  .foot.tg-foot .tg { align-self: center; margin: 0; }
+}
+html .hero-top { position: relative; }
+.tg-hero { position: absolute; z-index: 0; right: 6px; top: clamp(20px, 4.4vw, 70px); }
+html .hero-intro { position: relative; z-index: 1; }
+@media (max-width: 760px) { .tg-hero { position: relative; right: auto; top: auto; margin: 26px auto 6px; } }
+.js .bar nav .tg-row { display: none; }
+@media (max-width: 860px) { .js .bar nav .tg-row { display: block; padding: 26px var(--stone-gutter) 30px; border-top: 1px solid var(--hair); } }
+@media (max-width: 860px) { .bar .tg-bar { display: none; } }
+@media (max-width: 760px) {
+  html[data-night="a"] { --n-spill: 0; }
+  html[data-night="a"] .hero-name::after { background-image: radial-gradient(70% 62% at 34% 112%, rgb(255 150 70 / 0.5), rgb(238 92 30 / 0) 100%); }
+}
+/* ---- phone footer pass (FOOT=1|2|3): the toggle full size on a 390 px screen ---- */
+@media (max-width: 760px) {
+  /* 1: left, on the gutter like every heading; the line under it */
+  html[data-foot="1"] .foot.tg-foot { flex-direction: column-reverse; align-items: flex-start; gap: 40px; padding: 52px 0 36px; }
+  html[data-foot="1"] .foot.tg-foot .tg { align-self: flex-start; margin: 0 0 0 2px; }
+  /* 2: a closing piece: centred, the line centred under it */
+  html[data-foot="2"] .foot.tg-foot { flex-direction: column-reverse; align-items: center; gap: 44px; padding: 60px 0 40px; }
+  html[data-foot="2"] .foot.tg-foot p { align-self: center; text-align: center; }
+  /* 3: the line first, the toggle last, bottom right, under the thumb */
+  html[data-foot="3"] .foot.tg-foot { flex-direction: column; align-items: stretch; gap: 48px; padding: 28px 0 64px; }
+  html[data-foot="3"] .foot.tg-foot .tg { align-self: flex-end; margin: 0 2px 0 0; }
+}

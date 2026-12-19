@@ -4,20 +4,29 @@
 // decoration. Without WebGL the card keeps its ground and a soft gradient of its light (--fallback).
 // `mini`: a small unlabelled pane (the terminal's reflection of the cards), decoration only.
 import "../../styles/stone.css";
-import { fallbackFor, type GlassCard } from "../../config/glass.ts";
+//
+// Both looks ride on the pane (openspec day-night, design decision 4): the day set in data-base,
+// data-tune, data-wash and data-distance, the night set in data-night, and both grounds and both
+// gradients as --base-day/--base-night and --fallback-day/--fallback-night; stone.css picks the
+// look's (`[data-looks]`), so the card turns without WebGL and without JavaScript too.
+import { fallbackFor, lightSet, type GlassCard } from "../../config/glass.ts";
 
 interface Props { card: GlassCard; index?: number; mini?: boolean }
 const { card, index, mini = false } = Astro.props;
+// a reflection sits further behind, softer than the card it mirrors
+const far = (d: number) => (mini ? Math.max(1, d) : d);
+const night = lightSet(card, "night");
 const light = {
   "data-glass": "ribbed",
+  "data-looks": "",
   "data-light": card.light,
   "data-base": JSON.stringify(card.base),
   "data-tune": card.tune && JSON.stringify(card.tune),
-  // a reflection sits further behind, softer than the card it mirrors
-  "data-distance": mini ? Math.max(1, card.distance) : card.distance,
+  "data-distance": far(card.distance),
   "data-wash": JSON.stringify(card.wash),
+  "data-night": JSON.stringify({ ...night, distance: far(night.distance) }),
   "data-quiet": mini ? "off" : undefined,
-  style: `--base: rgb(${card.base.join(" ")}); --fallback: ${fallbackFor(card)}`,
+  style: `--base-day: rgb(${card.base.join(" ")}); --base-night: rgb(${night.base.join(" ")}); --fallback-day: ${fallbackFor(card, "day")}; --fallback-night: ${fallbackFor(card, "night")}`,
 };
 const idx = index != null ? String(index).padStart(2, "0") : null;
 ---
@@ -41,7 +50,7 @@ const idx = index != null ? String(index).padStart(2, "0") : null;
     background: var(--fallback, none), var(--base);
     color: var(--stone-ink);
     transition: transform 0.35s cubic-bezier(.2,.7,.2,1);
-    box-shadow: 0 1px 1px rgb(70 50 30 / 0.06), 0 14px 28px -18px rgb(70 50 30 / 0.35);
+    box-shadow: 0 1px 1px var(--card-shadow), 0 14px 28px -18px var(--card-shadow-far);
   }
   .glass-card.lit { background: var(--base); }
   .glass-card canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: inherit; }
@@ -49,11 +58,11 @@ const idx = index != null ? String(index).padStart(2, "0") : null;
   .glass-card::after {
     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.85),
-      inset 1px 0 0 rgb(255 255 255 / 0.6), inset -1px 0 0 rgb(255 255 255 / 0.6),
-      inset 0 -1px 0 rgb(80 60 40 / 0.12),
-      inset 0 0 0 1px rgb(255 255 255 / 0.18),
-      inset 0 0 9px 1px rgb(255 255 255 / 0.22);
+      inset 0 1px 0 var(--card-rim-top),
+      inset 1px 0 0 var(--card-rim-side), inset -1px 0 0 var(--card-rim-side),
+      inset 0 -1px 0 var(--card-rim-foot),
+      inset 0 0 0 1px var(--card-rim),
+      inset 0 0 9px 1px var(--card-rim-glow);
   }
   /* the title, index and readout stay full ink */
   .glass-card > span { position: absolute; z-index: 1; color: var(--stone-ink); }

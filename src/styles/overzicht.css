@@ -11,19 +11,15 @@
   /* the chrome's colours, mapped to stone: ground, black type, warm greys; red stays the mark */
   --sheet: var(--stone);
   --ink: var(--stone-ink);
-  --ink-2: #4A453F;
-  --faint: #A39B90;
   --hair: var(--stone-hair);
-  --red: #B8301A;
-  --label: #5C5650;
+  /* --ink-2, --faint, --red and --label are stone.css's, in both looks */
   --bar: 64px;
   --sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --mono: "B612 Mono", ui-monospace, Menlo, monospace;
-  color-scheme: light;
 }
 *, *::before, *::after { box-sizing: border-box; }
 /* the scrollbar's room is always kept, so a page never moves sideways when it starts to scroll */
-html { scrollbar-gutter: stable; -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar) + 12px); color-scheme: light; }
+html { scrollbar-gutter: stable; -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar) + 12px); }
 body {
   margin: 0;
   background: var(--sheet);
@@ -33,7 +29,6 @@ body {
   overflow-x: clip;
 }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em; }
-a:hover { color: var(--red); }
 :focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
 .skip { position: absolute; left: -9999px; top: 8px; z-index: 100; background: var(--sheet); padding: 8px 12px; }
 .skip:focus { left: 16px; }

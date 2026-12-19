@@ -23,6 +23,8 @@ TODO
 *CV*.*
 public/resume.pdf
 *.png
+# test fixtures are compared against in CI: they are tracked
+!tests/fixtures/**/*.png
 
 # Unpublished blog drafts — public repo, keep local
 src/pages/blog/_*.mdx

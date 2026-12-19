@@ -21,6 +21,7 @@ import { pageWords } from '../src/config/pages.ts';
 import { buildProjects } from '../src/lib/projects.ts';
 import { readFrontmatter } from '../src/lib/frontmatter.ts';
 import { timeline } from '../src/scripts/glass/anna-window-model.js';
+import { turn } from './lib/look.mjs';
 import site from '../src/config/site.ts';
 
 const BASE = process.env.BASE || 'http://localhost:4321';
@@ -442,14 +443,21 @@ async function acrossTheLoop(page, w) {
   return { worst, n: items.length };
 }
 
-test('Measured across the loop: every text on every card at 4.5:1 at seven moments, at 1440 and at 390', async () => {
+// By day and then by night, the look switched in the same page (openspec day-night, task 5.3: the
+// cards' contrast on /projects, each on its own ground, the .pc's included).
+test('Measured across the loop: every text on every card at 4.5:1 at seven moments, at 1440 and at 390, by day and by night', async () => {
   const fails = [];
-  for (const w of [1440, 390]) {
-    const { worst, n } = await acrossTheLoop(still, w);
-    assert.ok(n >= 8 * 4, `${w}: ${n} texts measured`);
-    for (const sel of TEXTS) assert.ok(Object.keys(worst).some((k) => k.includes(` ${sel} `)), `${w}: ${sel} measured`);
-    for (const [k, { ratio, t }] of Object.entries(worst)) if (ratio < 4.5) fails.push(`${k}: ${ratio}:1 at t = ${t}`);
+  for (const look of ['day', 'night']) {
+    await turn(still, look);
+    await still.waitForFunction((l) => window.__glass.look === l, look);
+    for (const w of [1440, 390]) {
+      const { worst, n } = await acrossTheLoop(still, w);
+      assert.ok(n >= 8 * 4, `${look} ${w}: ${n} texts measured`);
+      for (const sel of TEXTS) assert.ok(Object.keys(worst).some((k) => k.includes(` ${sel} `)), `${look} ${w}: ${sel} measured`);
+      for (const [k, { ratio, t }] of Object.entries(worst)) if (ratio < 4.5) fails.push(`${look} ${k}: ${ratio}:1 at t = ${t}`);
+    }
   }
+  await turn(still, 'day');
   await width(still, 1440);
   assert.deepEqual(fails, []);
 });

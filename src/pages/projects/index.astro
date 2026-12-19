@@ -59,7 +59,7 @@ const grouped = groups.map((g) => ({
 
     <article class="pi-lead" aria-labelledby="pi-anna-h">
       <div class="pi-lead-text">
-        <span class="pi-idx" style={`color: ${hueInk(annaCard)}`}>{indexOf(annaLead.id)}</span>
+        <span class="pi-idx hue-ink" style={`--hue-day: ${hueInk(annaCard, "day")}; --hue-night: ${hueInk(annaCard, "night")}`}>{indexOf(annaLead.id)}</span>
         <h2 id="pi-anna-h" class="pi-lead-title"><a href={annaLead.href}>{annaLead.title}</a></h2>
         <p class="pi-lead-line">{annaLead.text}</p>
         <p class="pi-status">{annaLead.status}</p>

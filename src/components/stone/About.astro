@@ -82,7 +82,7 @@ const reflect = terminalReflection.panes.map((p) => ({ card: glassCards.find((c)
     height: 100%; padding: 16px 22px 20px; overflow-y: auto; overflow-x: hidden;
     font: 14px/1.6 ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
     outline: none; cursor: text;
-    scrollbar-width: thin; scrollbar-color: rgb(17 17 16 / 0.18) transparent;
+    scrollbar-width: thin; scrollbar-color: var(--glass-scrollbar) transparent;
   }
   .about :global(.term-window .terminal-cursor) { background: var(--stone-ink); color: var(--stone); }
   /* a steady caret when motion is reduced, also when that is switched on later */

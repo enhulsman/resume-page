@@ -13,7 +13,9 @@ const BASE = process.env.BASE || 'http://localhost:4321';
 const PROJECTS = readdirSync(new URL('../src/pages/projects/', import.meta.url)).filter(f => f.endsWith('.mdx')).map(f => f.slice(0, -4));
 const POSTS = readdirSync(new URL('../src/pages/blog/', import.meta.url)).filter(f => f.endsWith('.mdx') && !f.startsWith('_')).map(f => f.slice(0, -4));
 const INNER = ['/projects', '/projects/Henk', '/projects/AnnaAssistant', '/projects/FinanceBot', '/blog', `/blog/${POSTS[0]}`, '/resume', '/contact'];
-// Turnstile's own script logs to the console on a dev box without its real key; that is not ours
+// Turnstile stands in on every load (as in inner-contact): the real script is third-party, comes over the network,
+// and on a CI runner logged console errors that name neither Turnstile nor Cloudflare (2026-12-19)
+const TURNSTILE_STUB = "window.turnstile={render:function(){return 'stub'},getResponse:function(){return 'stub-token'},reset:function(){},remove:function(){}};if(window.onTurnstileLoad)window.onTurnstileLoad();";
 const ours = errors => errors.filter(e => !/turnstile|challenges\.cloudflare/i.test(e));
 
 // swiftshader's GL, as the glass files use: /projects (ribbed cards since stone-inner-pages chunk 9)
@@ -22,6 +24,7 @@ const pw = useBrowser({ args: SWIFTSHADER });
 
 async function open(path, { width = 1440, height = 900, scale = 1, reducedMotion = 'no-preference', colorScheme = 'light', storage } = {}) {
   const context = await pw.newContext({ viewport: { width, height }, deviceScaleFactor: scale, reducedMotion, colorScheme });
+  await context.route('https://challenges.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: TURNSTILE_STUB }));
   if (storage) await context.addInitScript(s => { for (const [k, v] of Object.entries(s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v); }, storage);
   const page = await context.newPage();
   const errors = [];

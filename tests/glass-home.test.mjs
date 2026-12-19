@@ -165,21 +165,44 @@ const items = (r) => r.selector.split(',').map((x) => x.trim());
 const props = Object.fromEntries(sources.flatMap((s) => [...s.css.matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()])));
 const resolve = (v) => { let k = 0; while (v && /^var\(/.test(v) && k++ < 5) v = props[v.match(/^var\((--[\w-]+)/)[1]]; return v; };
 
-test('the tokens are opaque, defined once, in stone.css, and read at 4.5:1 on white and on stone', () => {
-  for (const token of ['--glass-ink-quiet', '--glass-ink-red']) {
-    const defs = sources.flatMap((s) => [...s.css.matchAll(new RegExp(`${token}\\s*:\\s*([^;}]+)`, 'g'))].map((m) => ({ path: s.path, value: m[1].trim() })));
-    assert.equal(defs.length, 1, `${token} defined exactly once (${defs.map((d) => d.path).join(', ')})`);
-    assert.equal(defs[0].path, 'src/styles/stone.css');
-    const c = parseColor(defs[0].value);
-    assert.ok(c, `${token}: ${defs[0].value} is a plain colour`);
-    assert.equal(c[3], 1, `${token} is opaque`);
+// glass-material "The tokens are opaque and defined once" (openspec day-night, task 4.1): four inks,
+// once per look. The token blocks of stone.css: the day block (`:root`), the night block
+// (`:root[data-look="night"]`) and its copy for pages without JavaScript (`:root:not([data-look])`).
+/** Each definition of `token` in the sources: its file, the selector of the block it sits in, its value. */
+const definitions = (token) => sources.flatMap((s) => rules(s.css).flatMap((r) => [...r.body.matchAll(new RegExp(`(?<![\\w-])${token}\\s*:\\s*([^;}]+)`, 'g'))]
+  .map((m) => ({ path: s.path, selector: r.selector.trim(), value: m[1].trim() }))));
+const LOOK_BLOCKS = { day: ':root', night: ':root[data-look="night"]', nojs: ':root:not([data-look])' };
+/** `fg` at alpha over `under`, as a pixel. */
+const over = (c, under) => c.slice(0, 3).map((v, j) => v * c[3] + under[j] * (1 - c[3]));
+
+test('The tokens are opaque and defined once per look: the four glass inks, day as before, night at 4.5:1 on the night ground and on the night glass', () => {
+  const DAY = { '--glass-ink-quiet': '#5C5650', '--glass-ink-2': '#4a453f', '--glass-ink-text': '#3a3632', '--glass-ink-red': '#8F3320' };
+  const nightGround = [29, 27, 25];
+  const nightValue = (token) => definitions(token).find((d) => d.selector === LOOK_BLOCKS.night)?.value;
+  const bodies = ['--glass-body', '--glass-body-thin', '--glass-body-solid'].map((b) => parseColor(nightValue(b) ?? ''));
+  assert.ok(bodies.every((b) => b && b[3] > 0 && b[3] < 1), 'the night glass bodies are translucent colours');
+  for (const [token, dayHex] of Object.entries(DAY)) {
+    const defs = definitions(token);
+    assert.ok(defs.every((d) => d.path === 'src/styles/stone.css'), `${token} defined in stone.css only (${defs.map((d) => d.path).join(', ')})`);
+    for (const [look, sel] of Object.entries(LOOK_BLOCKS)) assert.equal(defs.filter((d) => d.selector === sel).length, 1, `${token}: once in the ${look} block`);
+    assert.equal(defs.length, 3, `${token}: three definitions in all, one per block (${defs.map((d) => d.selector).join(', ')})`);
+    for (const d of defs) {
+      const c = parseColor(d.value);
+      assert.ok(c, `${token} ${d.selector}: ${d.value} is a plain colour`);
+      assert.equal(c[3], 1, `${token} ${d.selector} is opaque`);
+    }
+    const dayC = parseColor(defs.find((d) => d.selector === LOOK_BLOCKS.day).value);
+    assert.equal(dayC.slice(0, 3).join(), parseColor(dayHex).slice(0, 3).join(), `${token} by day is ${dayHex}, unchanged`);
     for (const ground of ['#FFFFFF', '#EEEAE3']) {
-      const k = contrast(c.slice(0, 3), ground);
-      assert.ok(k >= 4.5, `${token} ${defs[0].value} on ${ground}: ${k.toFixed(2)}:1`);
+      const k = contrast(dayC.slice(0, 3), ground);
+      assert.ok(k >= 4.5, `${token} by day on ${ground}: ${k.toFixed(2)}:1`);
+    }
+    const nightC = parseColor(nightValue(token)).slice(0, 3);
+    for (const [name, under] of [['the night ground', nightGround], ...bodies.map((b, i) => [`night glass ${['body', 'thin', 'solid'][i]} over the ground`, over(b, nightGround)])]) {
+      const k = contrast(nightC, under);
+      assert.ok(k >= 4.5, `${token} by night on ${name}: ${k.toFixed(2)}:1`);
     }
   }
-  assert.equal(parseColor(props['--glass-ink-quiet']).slice(0, 3).join(), parseColor('#5C5650').slice(0, 3).join(), 'quiet starts at #5C5650');
-  assert.equal(parseColor(props['--glass-ink-red']).slice(0, 3).join(), parseColor('#8F3320').slice(0, 3).join(), 'red starts at #8F3320');
 });
 
 /** The colour every glass rule that ends in `target` sets: all of them, and at least one. */
@@ -204,10 +227,15 @@ test('the terminal\'s prompt and error use --glass-ink-red', () => {
   }
 });
 
+// The two darker inks became tokens (openspec day-night, "Every colour has a night value"): the rules
+// name the token, and the token's day value is the ink they held before.
 test('texts in a darker opaque ink keep it: ANNA\'s work line while she works, the projects\' artefacts', () => {
-  assert.deepEqual(inksFor('.aw-work').map((c) => c.toLowerCase()), ['#4a453f']);
-  assert.deepEqual(inksFor('.pw-quiet').map((c) => c.toLowerCase()), ['#4a453f'], 'over the projects\' brighter glows');
-  assert.deepEqual(inksFor('.pw-text').map((c) => c.toLowerCase()), ['#3a3632']);
+  const dayOf = (token) => definitions(token).find((d) => d.selector === LOOK_BLOCKS.day)?.value.toLowerCase();
+  assert.deepEqual(inksFor('.aw-work'), ['var(--glass-ink-2)']);
+  assert.deepEqual(inksFor('.pw-quiet'), ['var(--glass-ink-2)'], 'over the projects\' brighter glows');
+  assert.deepEqual(inksFor('.pw-text'), ['var(--glass-ink-text)']);
+  assert.equal(dayOf('--glass-ink-2'), '#4a453f');
+  assert.equal(dayOf('--glass-ink-text'), '#3a3632');
   // the steps list and the record left the window (Ezra, 2026-11-11): no ink kept for them
   for (const gone of ['.steps', '.record ul', '.rec-head', '.sources']) assert.deepEqual(inksFor(gone), [], gone);
 });

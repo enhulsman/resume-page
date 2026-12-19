@@ -1,0 +1,230 @@
+/* The day/night toggle in the footer (openspec day-night, task 6.4; design decisions 7, 8 and 10).
+   Design: @kaolti, https://www.threads.com/@kaolti/post/Dfc8MwfgnRD; rebuilt from scratch in
+   studies/02-toggle, whose style.css the well, knob and face below come from under the prefix dn-.
+
+   The footer's two layouts: one row above 760 px (the line at the left, the toggle full size at the
+   right, their bottoms level); at 760 px and below the toggle on the left gutter with the line 40 px
+   under it. The toggle's box (.dn) is the track's box in the flow; its stage (.dn-stage, 535 by 392,
+   transparent) reaches 120 px round the track, out of the flow and taking no clicks, and the page
+   light the code draws there (.dn-light) lies under everything else on the page. .dn clips the stage
+   at the bottom, where the footer ends; the band round the footer (.foot-band, Foot.astro) spans the
+   page and clips the sides at the screen's edge. The footer keeps its own margins and its border-top
+   rule, its toggle side rounded to a whole CSS px.
+
+   If the code is late or fails, this sheet draws the toggle still at its exact boxes: the well and the
+   glass from the custom properties render() writes at rest (the same values, from inkVars() and
+   restBox() in src/scripts/day-night/toggle/toggle.js; a unit test holds them equal), the knob left
+   by night and right by day, and the sun or the moon from the inline SVG Foot.astro renders. Mounted,
+   the code writes the same properties on .dn-stage's own style, and its canvases take over.
+
+   Colours here are the study's measured inks, in both looks (allow-listed whole in
+   tests/day-night-tokens.test.mjs); the one site token read is the focus ring's ink. */
+
+/* ---- the still: the custom properties of the toggle at rest by day, then by night ---- */
+.dn-stage {
+  --track-drop-a: 0.33038547838374094;
+  --track-drop-y: 9.001141941157146px;
+  --track-drop-blur: 25.500848347032775px;
+  --floor-top: rgb(224 223 221 / 1);
+  --floor-bot: rgb(230 229 227 / 1);
+  --shade: rgb(0 0 0 / 0.12);
+  --shade-y: 5px;
+  --shade-blur: 10px;
+  --wall-line: rgb(169 165 159 / 0.42);
+  --wall-blur: 0.5px;
+  --lip-well: rgb(243 241 238 / 1);
+  --lip-under: rgb(228 227 225 / 1);
+  --face-top: rgb(247 245 241 / 0.94);
+  --face-bot: rgb(241 236 231 / 0.94);
+  --knob-drop: rgb(169 166 160 / 0.55);
+  --kl: 150.296875px;
+  --kt: 8.09375px;
+  --kw: 136px;
+  --kh: 136px;
+  --kr: 40px;
+  --cl: 0.703125px;
+  --ct: 0.40625px;
+  position: absolute;
+  left: -120px;
+  top: 0;
+  width: 535px;
+  height: 392px;
+  background: transparent;
+  pointer-events: none;
+}
+:root[data-look="night"] .dn-stage {
+  --track-drop-a: 0.6516413226943405;
+  --track-drop-y: 5.1387606297065735px;
+  --track-drop-blur: 38.555215527451494px;
+  --floor-top: rgb(6 7 11 / 1);
+  --floor-bot: rgb(10 11 16 / 1);
+  --shade: rgb(0 0 0 / 0.85);
+  --shade-y: 1px;
+  --shade-blur: 14px;
+  --wall-line: rgb(0 0 0 / 0.6);
+  --wall-blur: 1.5px;
+  --lip-well: rgb(34 34 42 / 1);
+  --lip-under: rgb(28 28 34 / 1);
+  --face-top: rgb(56 57 67 / 0.82);
+  --face-bot: rgb(52 53 63 / 0.84);
+  --knob-drop: rgb(0 0 0 / 0.55);
+  --kl: 8.296875px;
+  --kt: 8.09375px;
+  --kw: 136px;
+  --kh: 136px;
+  --kr: 40px;
+  --cl: 0.703125px;
+  --ct: 0.40625px;
+}
+
+/* ---- the footer's two layouts ---- */
+/* the band (Foot.astro) spans the page: the toggle's light ends where the screen does, nothing sideways */
+.foot-band { overflow-x: clip; }
+.js .foot {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 40px;
+  padding-top: 56px;
+  /* the toggle's side on a whole CSS px (under 1 px off the bar's edge): at half a px the browser drew
+     part of the toggle a device px off the rest (measured at ratio 2), where the study's sat whole */
+  margin-right: round(down, var(--stone-side), 1px);
+}
+/* nothing of the toggle eases by CSS: its frames are drawn (toggle.js), and the site's reduced-motion
+   rule (overzicht.css) would otherwise ease every place and shadow it writes over 0.01 ms */
+.dn, .dn *, .dn *::before, .dn *::after { transition-property: none; }
+.dn {
+  position: relative;
+  flex: none;
+  width: 295px;
+  height: 152px;
+  box-sizing: content-box;
+  /* the stage's room above the track and, down to the footer's bottom, below it: padding taken back by
+     the margins, so the flow sees the track alone; clipped there and nowhere else */
+  padding: 120px 0 40px;
+  margin: -120px 0 -40px;
+  overflow: visible clip;
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  .js .foot {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 40px;
+    padding-top: 40px;
+    padding-bottom: 60px;
+    margin-right: var(--stone-side);
+    margin-left: round(up, var(--stone-side), 1px);
+  }
+  .dn {
+    padding-bottom: 120px;
+    margin-bottom: -120px;
+  }
+}
+html:not(.js) [data-day-night] { display: none; }
+[data-toggle-arrival="hidden"] { visibility: hidden; }
+[data-toggle-arrival="live"] .dn-still { display: none; }
+
+/* ---- the page light: the code's canvas, under everything on the page (no ancestor is a stacking context) ---- */
+.dn-light {
+  position: absolute;
+  z-index: -1;
+  left: var(--pl, 0px);
+  top: var(--pt, 0px);
+  width: var(--pw, 535px);
+  height: var(--ph, 392px);
+  pointer-events: none;
+}
+
+/* ---- the well (study style.css .track) ---- */
+.dn-track {
+  position: absolute;
+  left: 120px;
+  top: 120px;
+  width: 295px;
+  height: 152px;
+  margin: var(--tfy, 0px) 0 0 var(--tfx, 0px); /* onto whole device px (toggle.js render) */
+  border-radius: 54px;
+  background: linear-gradient(180deg, var(--floor-top), var(--floor-bot));
+  box-shadow:
+    inset 0 var(--shade-y) var(--shade-blur) var(--shade),
+    0 -0.5px var(--wall-blur) 0.5px var(--wall-line),
+    0 0.5px 0 var(--lip-well),
+    0 1px 0 var(--lip-under),
+    0 var(--track-drop-y, 9px) var(--track-drop-blur, 25.5px) rgb(0 0 0 / var(--track-drop-a));
+}
+
+/* ---- the knob, the switch itself (study .knob) ---- */
+.dn-knob {
+  position: absolute; /* no z-index: the cells stack above the rim canvas */
+  left: var(--kl);
+  top: var(--kt);
+  width: var(--kw);
+  height: var(--kh);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kr, 36px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none; /* the knob is draggable */
+}
+.dn-knob:focus-visible { outline: 2px solid var(--stone-ink); outline-offset: 10px; }
+
+/* ---- the glass (study .face) ---- */
+.dn-face {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--face-top), var(--face-bot));
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+  box-shadow: 0 12px 22px var(--knob-drop);
+}
+
+/* ---- the cells: the code's canvas (study #cells), or before it the still's SVG at the same box ---- */
+.dn-cells,
+.dn-still {
+  position: absolute;
+  z-index: 3; /* over the rim field */
+  left: var(--cl);
+  top: var(--ct);
+  width: var(--cw, 135px);
+  height: var(--cw, 135px);
+  pointer-events: none;
+}
+.dn-still { overflow: visible; }
+.dn-still-night { display: none; }
+:root[data-look="night"] .dn-still-day { display: none; }
+:root[data-look="night"] .dn-still-night { display: inline; }
+
+/* ---- the rim light (study .rim, .rim-far) ---- */
+.dn-rim {
+  position: absolute;
+  z-index: 2; /* above the glass: the knob's drop shadow must not dim the bar */
+  left: var(--rl, -60px);
+  top: var(--rt, -60px);
+  width: var(--rw, 415px);
+  height: var(--rh, 272px);
+  pointer-events: none;
+}
+.dn-rim-far {
+  width: var(--rfw, 416px);
+  height: var(--rfh, 272px);
+}
+
+/* ---- forced colours: the gradients and shadows are dropped, so the knob gets a line of its own ---- */
+@media (forced-colors: active) {
+  .dn-knob { outline: 2px solid ButtonText; outline-offset: 0; }
+  .dn-knob:focus-visible { outline: 2px solid Highlight; outline-offset: 10px; }
+}
+
+/* ---- print: no toggle on paper ---- */
+@media print {
+  [data-day-night] { display: none !important; }
+}

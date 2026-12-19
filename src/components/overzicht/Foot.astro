@@ -1,9 +1,52 @@
 ---
 // The stone footer on every page: its words in config (footer in home.ts), the name from site.ts;
-// the full stop after the name is markup.
+// the full stop after the name is markup. Under the line, the day/night toggle (openspec day-night,
+// task 6.3): one real switch from the first paint, the knob being the button; look.js writes its
+// aria-checked and flips the look by click until the drawing code (src/scripts/day-night/toggle/)
+// arrives and mounts its canvases here. If the code is late or fails, CSS draws the still fallback:
+// the well, the glass and, below, the cells at rest by day and by night as an SVG, from restCells().
+// The band around the footer spans the page and clips the toggle's light where the screen ends.
 import site from "../../config/site";
 import { footer } from "../../config/home.ts";
+import { restCells } from "../../scripts/day-night/toggle/toggle.js";
+
+const still = (["day", "night"] as const).map((look) => ({ look, ...restCells(look) }));
+const f = (n: number) => +n.toFixed(3);
 ---
+<div class="foot-band">
 <footer class="foot">
   <p>{footer.line} {site.name}. <a href={site.quoteUrl}>{footer.verse}</a></p>
+  <div class="dn" data-day-night data-toggle-arrival="hidden">
+    <div class="dn-stage">
+      <div class="dn-track">
+        <button class="dn-knob" type="button" role="switch" aria-checked="false" aria-label={footer.switch}>
+          <span class="dn-face"></span>
+          <svg class="dn-still" viewBox="0 0 135 135" width="135" height="135" aria-hidden="true" focusable="false">
+            <defs>
+              {still.map(({ look, halo, glow }) => (
+                <>
+                  <filter id={`dn-halo-${look}`} filterUnits="userSpaceOnUse" x="0" y="0" width="135" height="135"><feGaussianBlur stdDeviation={f(halo.sigma)} /></filter>
+                  <filter id={`dn-glow-${look}`} filterUnits="userSpaceOnUse" x="0" y="0" width="135" height="135"><feGaussianBlur stdDeviation={f(glow.sigma)} /></filter>
+                </>
+              ))}
+            </defs>
+            {still.map(({ look, cells, halo, glow }) => (
+              <g class={`dn-still-${look}`}>
+                <g filter={`url(#dn-halo-${look})`} opacity={f(halo.alpha)} fill={halo.fill}>
+                  {cells.map((c) => <rect x={f(c.x)} y={f(c.y)} width={f(c.w)} height={f(c.h)} />)}
+                </g>
+                {cells.some((c) => c.lit) && (
+                  <g filter={`url(#dn-glow-${look})`} opacity={f(glow.alpha)} fill={glow.fill}>
+                    {cells.filter((c) => c.lit).map((c) => <rect x={f(c.x)} y={f(c.y)} width={f(c.w)} height={f(c.h)} />)}
+                  </g>
+                )}
+                {cells.map((c) => <rect x={f(c.x)} y={f(c.y)} width={f(c.w)} height={f(c.h)} fill={c.fill} fill-opacity={f(c.alpha)} />)}
+              </g>
+            ))}
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
 </footer>
+</div>

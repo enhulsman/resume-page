@@ -18,6 +18,12 @@
 // The arrival (2026-11-11, arrival.js): each hero card has a `glow` (setGlow, 0..1). Below 1 its
 // light sits further behind the glass and fainter; 1 draws it as always. heroPanes and lightTime
 // let arrival.js read the hero's lights for the name's tint. __glass.glow: each hero card's glow.
+//
+// The look (openspec day-night, design decision 4): every pane carries a day set (data-base,
+// data-tune, data-wash, data-distance) and a night set (data-night); both are read at mount and the
+// panes draw from the set of the look in force. A change of look redraws every sized pane once,
+// including panes off screen and while the loop is held. The page fade blends pictures of
+// the whole page. While printing, the panes draw by day. __glass.look reports the set in use.
 import { cardState, GLASS, PERIOD, REF, toRef } from './model.js';
 import { createRenderer } from './shader.js';
 import { slowFrom, busyFrom } from './guard.js';
@@ -39,18 +45,40 @@ const shared = document.createElement('canvas');
 let r = null;
 try { r = createRenderer(shared); } catch (e) { console.warn('glass: no WebGL renderer', e); }
 
+const printing = matchMedia('print');
+let printEvent = false;
+const isPrinting = () => printEvent || printing.matches;
+/** The look the panes draw: the root's, except by day while the page prints. */
+const lookNow = () => (isPrinting() ? 'day' : document.documentElement.getAttribute('data-look') === 'night' ? 'night' : 'day');
+let look = lookNow();
+
+/** A pane's two sets, as its attributes carry them; a pane without data-night draws its day set by night too. */
+function setsOf(el) {
+  const day = {
+    base: JSON.parse(el.dataset.base),
+    tune: el.dataset.tune ? JSON.parse(el.dataset.tune) : undefined,
+    distance: +(el.dataset.distance ?? 1),
+    wash: el.dataset.wash ? JSON.parse(el.dataset.wash) : undefined,
+  };
+  let night = day;
+  if (el.dataset.night) {
+    const n = JSON.parse(el.dataset.night);
+    night = { base: n.base ?? day.base, tune: n.tune ?? day.tune, distance: n.distance ?? day.distance, wash: n.wash ?? day.wash };
+  }
+  return { day, night };
+}
+
 const panes = [...document.querySelectorAll('[data-glass="ribbed"]')].map((el) => {
   const canvas = el.querySelector('canvas');
   const ctx = r && canvas?.getContext('2d');
   if (!ctx) return null;
   el.classList.add('lit');
+  const sets = setsOf(el);
   return {
     el, canvas, ctx,
     light: +el.dataset.light,
-    base: JSON.parse(el.dataset.base),
-    tune: el.dataset.tune ? JSON.parse(el.dataset.tune) : undefined,
-    distance: +(el.dataset.distance ?? 1),
-    wash: el.dataset.wash ? JSON.parse(el.dataset.wash) : undefined,
+    sets,
+    ...sets[look],
     visible: true, size: null, draws: 0,
     // only the hero's cards answer the pointer; the terminal's reflections stay put
     leans: !!el.closest('[data-glass-moment="hero"]'),
@@ -80,10 +108,8 @@ function fit(c) {
   c.quiet = c.el.dataset.quiet === 'off' ? null : { y0: c.size.h * 0.79, y1: c.size.h * 0.88, keep: 0.3 };
 }
 
-/** Draw one pane at time t; false when it could not be drawn (hidden, no size). */
-function drawPane(c, t) {
-  if (!c.size) fit(c);
-  if (!c.size) return false;
+/** Draw the pane's light from its current set at time t into the shared canvas. */
+function render(c, t) {
   const { x, y, near } = c.off;
   const leaning = Math.abs(x) > 0.01 || Math.abs(y) > 0.01 || near > 0.001;
   // the light moved by its lean: every layer shifted alike, the card's own tune kept
@@ -93,11 +119,17 @@ function drawPane(c, t) {
   const state = cardState(c.light, t, c.base, tune, c.distance * (1 - NEAR * near) * (g < 1 ? 1 + 2.2 * (1 - g) : 1), c.wash);
   if (g < 1) { const k = g * g * (3 - 2 * g); state.layers = state.layers.map((L) => ({ ...L, opacity: (L.opacity ?? 1) * k })); }
   state.quiet = c.quiet;
-  const w = c.canvas.width, h = c.canvas.height;
-  r.draw(state, { size: c.size, radius: c.radius, px: c.px, glass: GLASS, target: { w, h } });
-  // WebGL draws from the bottom-left corner up: that corner of the shared canvas is this pane
-  c.ctx.clearRect(0, 0, w, h);
-  c.ctx.drawImage(shared, 0, shared.height - h, w, h, 0, 0, w, h);
+  r.draw(state, { size: c.size, radius: c.radius, px: c.px, glass: GLASS, target: { w: c.canvas.width, h: c.canvas.height } });
+}
+/** Draw the current set and copy the frame from the bottom-left corner of the shared canvas. */
+function drawPane(c, t) {
+  if (!r || r.gl.isContextLost()) return false;
+  if (!c.size) fit(c);
+  if (!c.size) return false;
+  const { ctx, canvas: { width: w, height: h } } = c;
+  render(c, t);
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(shared, 0, shared.height - h, w, h, 0, 0, w, h);
   c.draws++;
   return true;
 }
@@ -133,21 +165,26 @@ function aim(dt) {
   }
 }
 
+let reducedDrawn = still.matches;
 let ran = false; // whether the loop ran last frame
 function tick(stamp) {
   aim(lastFrame == null ? 0 : Math.min(0.1, (stamp - lastFrame) / 1000));
   const run = looping();
-  // the loop just stopped (reduced motion switched on): every pane to the still frame, in view or
-  // not. The query's change event is not enough: reading .matches every frame (looping() does) can
-  // keep Chromium from firing it, and an off-screen pane would keep a moment of the loop
-  if ((ran && !run) || (!run && dirty)) drawAll();
+  // The media query can change before its event is delivered.
+  if (still.matches !== reducedDrawn) settlePanes();
+  const all = (ran && !run) || (!run && dirty);
   ran = run;
   dirty = false;
+  const t = now();
+  const start = performance.now();
+  let drawn = 0;
+  for (const c of panes) {
+    if ((all || run && (c.visible || c.stale)) && drawPane(c, t)) {
+      drawn++;
+      c.stale = false;
+    }
+  }
   if (run) {
-    const t = now();
-    const start = performance.now();
-    let drawn = 0;
-    for (const c of panes) if ((c.visible || c.stale) && drawPane(c, t)) { drawn++; c.stale = false; }
     if (drawn && busyMs > 0) busy(busyMs);
     const draw = performance.now() - start;
     // only frames that drew a pane are sampled, so idle frames off screen do not dilute the mean
@@ -158,7 +195,8 @@ function tick(stamp) {
       if (samples.length > 2 && samples[1].t < cut) samples = [samples[0], ...samples.filter((s) => s.t >= cut)];
       if (slowFrom(samples)) {
         slow = true;
-        drawAll(STILL_T);
+        // Draw the still frame when the guard trips.
+        settlePanes();
       }
     }
   }
@@ -171,11 +209,57 @@ const io = new IntersectionObserver((entries) => {
 });
 panes.forEach((c) => io.observe(c.el));
 
-const ro = new ResizeObserver(() => { panes.forEach(fit); if (panes.length) drawAll(); });
+const ro = new ResizeObserver((entries) => {
+  const t = now();
+  for (const { target } of entries) {
+    const c = panes.find((pane) => pane.el === target);
+    const { size, radius, px, canvas: { width, height } } = c;
+    fit(c);
+    if (!c.size) continue;
+    if (size?.h === c.size.h && radius === c.radius && px === c.px
+        && width === c.canvas.width && height === c.canvas.height) continue;
+    if (drawPane(c, t)) c.stale = false;
+  }
+});
 panes.forEach((c) => ro.observe(c.el));
 
-// reduced motion switched on (or off) while the page is open
-still.addEventListener('change', () => drawAll());
+shared.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault();
+  r = null;
+});
+shared.addEventListener('webglcontextrestored', () => {
+  try { r = createRenderer(shared); } catch (e) { console.warn('glass: no restored WebGL renderer', e); }
+  drawAll();
+});
+
+function settlePanes() {
+  reducedDrawn = still.matches;
+  if (!looping()) {
+    aim(0);
+    ran = false;
+    dirty = false;
+  }
+  drawAll();
+}
+still.addEventListener('change', () => {
+  if (still.matches !== reducedDrawn) settlePanes();
+});
+
+/** Draw each sized pane from the active set, even while the loop is held. */
+function follow() {
+  const next = lookNow();
+  if (next === look) return;
+  look = next;
+  for (const c of panes) {
+    Object.assign(c, c.sets[look]);
+    if (isPrinting()) fit(c);
+  }
+  settlePanes();
+}
+document.addEventListener('lookchange', follow);
+printing.addEventListener('change', follow);
+addEventListener('beforeprint', () => { printEvent = true; follow(); });
+addEventListener('afterprint', () => { printEvent = false; follow(); });
 
 window.__glass = {
   /** Draw every pane at that moment of the loop (tests, screenshots). */
@@ -193,6 +277,8 @@ window.__glass = {
   get glow() { return heroPanes.map((c) => c.glow); },
   /** Add this much busy work (ms, finite, at most 50) to every frame's draw; returns what it took. */
   busy(ms) { busyMs = busyFrom(ms); return busyMs; },
+  /** The set the panes draw from: 'day' or 'night' (by day while printing). */
+  get look() { return look; },
 };
 document.fonts.ready.then(() => {
   panes.forEach(fit);
