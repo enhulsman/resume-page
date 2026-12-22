@@ -11,12 +11,17 @@ import Metadata, { type MetadataProps } from "../components/Metadata.astro";
 import Bar from "../components/overzicht/Bar.astro";
 import Foot from "../components/overzicht/Foot.astro";
 import { boot } from "../scripts/day-night/boot.js";
+import { carry as carryOver } from "../scripts/stone/carry.js";
+import carryCss from "../styles/carry.css?raw";
 import "../styles/stone.css";
 import "../styles/overzicht.css";
 import "../styles/day-night.css";
 
-export type Props = MetadataProps & { current?: "projects" | "blog" | "resume" | "contact" };
-const { current, ...meta } = Astro.props;
+export type Props = MetadataProps & { current?: "projects" | "blog" | "resume" | "contact";
+  /** /projects and the project pages: a card opens into its page (carry.js). The id of the last part both need before the first paint. */
+  carry?: string;
+};
+const { current, carry, ...meta } = Astro.props;
 // the look before the first paint: boot.js's one function, called at once (it names nothing outside itself)
 const bootScript = `(${boot.toString()})()`;
 ---
@@ -32,6 +37,13 @@ const bootScript = `(${boot.toString()})()`;
       // arrives: on a slow phone the bar jumped
       document.documentElement.classList.add('js');
     </script>
+    {carry && (
+      <Fragment>
+        <style is:inline set:html={carryCss} />
+        <script is:inline set:html={`(${carryOver.toString()})()`} />
+        <link rel="expect" href={`#${carry}`} blocking="render" />
+      </Fragment>
+    )}
     <noscript><style>
       /* without JS nothing folds the links into a menu: on a phone they wrap under the bar */
       @media (max-width: 860px) { .bar { flex-wrap: wrap; height: auto; padding-block: 10px; } .bar nav { display: flex !important; order: 3; flex-basis: 100%; gap: 18px; overflow-x: auto; } .bar-name { white-space: nowrap; } }
