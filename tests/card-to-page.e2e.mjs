@@ -38,6 +38,8 @@ async function open(path, { width = 1440, height = 900, motion = 'no-preference'
   return { page, errors, close: () => context.close() };
 }
 const settled = async (page) => { await page.waitForFunction(() => window.__reveal && (!window.__reveal.vt || window.__reveal.done)); return page.evaluate(() => window.__reveal); };
+/** At this path: some servers add the closing slash (Cloudflare), some do not (astro preview). */
+const at = (path) => (url) => url.pathname.replace(/\/$/, '') === path;
 const go = async (page, sel, url) => { await page.locator(sel).first().scrollIntoViewIfNeeded(); await page.locator(sel).first().click(); await page.waitForURL(url); return settled(page); };
 /** Nothing of the trick may stay behind in the page. */
 const clean = (page) => page.evaluate(() => ({ named: [...document.querySelectorAll('[style*="view-transition-name"]')].length, split: document.querySelectorAll('[data-carry-word]').length }));
@@ -46,16 +48,16 @@ const clean = (page) => page.evaluate(() => ({ named: [...document.querySelector
 const words = (t) => t.toLowerCase().split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, '')).filter(Boolean).map((w) => `carry-${w}-1`);
 
 for (const width of [1440, 390]) test(`a card's title and light travel to its page and home again (${width})`, async () => {
-  const { page, errors, close } = await open('/projects', { width });
+  const { page, errors, close } = await open('/projects', { width, glass: false });
   const card = '.pc[data-project="henk"]';
   const title = (await page.locator(`${card} .pc-title`).textContent()).trim();
-  const there = await go(page, card, '**/projects/Henk/');
+  const there = await go(page, card, at('/projects/Henk'));
   assert.ok(there.vt, 'a transition ran'); assert.equal(there.error, undefined);
   if (width > 760) assert.ok(there.names.includes('light'), 'the light travels');
   for (const w of words(title)) assert.ok(there.names.includes(w), w);
   assert.deepEqual(await clean(page), { named: 0, split: 0 });
   assert.match(await page.locator('.art-title').textContent(), /^Henk — Homelab Agent$/, 'the page keeps its own spelling');
-  await page.goBack(); await page.waitForURL('**/projects/');
+  await page.goBack(); await page.waitForURL(at('/projects'));
   const home = await settled(page);
   assert.equal(home.error, undefined);
   assert.ok(home.vt); for (const w of words(title)) assert.ok(home.names.includes(w), `back: ${w}`);
@@ -69,7 +71,7 @@ test('every project page takes its title over, and the light where it has a wind
   const cards = await page.locator('.pc').evaluateAll((els) => els.map((e) => ({ id: e.dataset.project, href: e.getAttribute('href'), title: e.querySelector('.pc-title').textContent.trim() })));
   assert.ok(cards.length >= 8);
   for (const c of cards) {
-    const r = await go(page, `.pc[data-project="${c.id}"]`, `**${c.href}/`);
+    const r = await go(page, `.pc[data-project="${c.id}"]`, at(c.href));
     assert.equal(r.error, undefined, c.id);
     const pageTitle = await page.locator('.art-title').textContent();
     const hasWindow = await page.locator('.art-window').count();
@@ -85,16 +87,16 @@ test('every project page takes its title over, and the light where it has a wind
 
 test("ANNA's title and window travel as well", async () => {
   const { page, close } = await open('/projects', { glass: false });
-  const r = await go(page, '.pi-lead-title a', '**/projects/AnnaAssistant/');
+  const r = await go(page, '.pi-lead-title a', at('/projects/AnnaAssistant'));
   assert.ok(r.names.some((x) => x.startsWith('carry-')) && r.names.includes('light')); await close();
 });
 
 test('other links, reduced motion and direct visits stay as they were', async () => {
   let s = await open('/projects', { glass: false });
   assert.equal((await settled(s.page)).vt, false, 'direct visit');
-  assert.equal((await go(s.page, '.bar a[href="/blog"]', '**/blog/')).vt, false, 'to the blog'); await s.close();
+  assert.equal((await go(s.page, '.bar a[href="/blog"]', at('/blog'))).vt, false, 'to the blog'); await s.close();
   s = await open('/projects', { motion: 'reduce', glass: false });
-  assert.equal((await go(s.page, '.pc[data-project="henk"]', '**/projects/Henk/')).vt, false, 'reduced motion'); await s.close();
+  assert.equal((await go(s.page, '.pc[data-project="henk"]', at('/projects/Henk'))).vt, false, 'reduced motion'); await s.close();
 });
 
 /** How deep any two title words run into each other on the way, in px of the shallower side. */
@@ -125,6 +127,6 @@ for (const width of [1440, 390]) test(`the title's words stay clear of each othe
     await page.waitForFunction(() => window.__c);
     const { worst, boxes } = await page.evaluate(() => window.__c);
     assert.ok(boxes >= 3, way); assert.ok(worst.depth <= 6, `${way}: ${JSON.stringify(worst)}`);
-    if (way === 'there') { await page.waitForTimeout(900); await page.goBack(); await page.waitForURL('**/projects/'); }
+    if (way === 'there') { await page.waitForTimeout(900); await page.goBack(); await page.waitForURL(at('/projects')); }
   }
 });
