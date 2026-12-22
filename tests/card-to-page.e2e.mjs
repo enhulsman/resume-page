@@ -1,4 +1,4 @@
-// A project card opens into its page (trial, 2026-12-22): the pressed title travels word by word to
+// A project card opens into its page: the pressed title travels word by word to
 // the page's head and the card's light to the page's window; Back runs the same road home. Cross-
 // document view transitions, so a browser without them just opens the page. Needs a running site:
 //   BASE=http://127.0.0.1:4399 node --test tests/card-to-page.e2e.mjs

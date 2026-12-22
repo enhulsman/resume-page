@@ -1,0 +1,3 @@
+- [x] 1. Browser tests: title and light both ways, every project page, ANNA, words clear of each other, other links and reduced motion
+- [x] 2. carry.js and carry.css, wired into the layout for /projects and the project pages
+- [x] 3. Judged by Ezra beside the old version, on desktop and phone

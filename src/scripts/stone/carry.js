@@ -1,4 +1,4 @@
-// A project card opens into its page (trial, 2026-12-22). Moving between /projects and a project
+// A project card opens into its page. Moving between /projects and a project
 // page, the title travels word by word (the two sizes wrap differently, so one stretched block would
 // warp) and the card's light travels to the page's window. The browser does the moving (cross-document
 // view transitions, carry.css); this only names the matching parts, just before the old page is
