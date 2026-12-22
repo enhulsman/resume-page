@@ -45,6 +45,7 @@ const grouped = groups.map((g) => ({
 
 <OverzichtLayout
   current="projects"
+  carry="pi-groups"
   title={`Projects — ${site.name}`}
   description={projectsDescription}
   keywords={projectsKeywords}
@@ -69,7 +70,7 @@ const grouped = groups.map((g) => ({
       <div class="anna-window pi-anna" data-glass-moment="anna"><AnnaWindow class="pi-stage" /></div>
     </article>
 
-    <div class="pi-groups" data-glass-moment="project-cards">
+    <div class="pi-groups" id="pi-groups" data-glass-moment="project-cards">
       {grouped.map((g) => (
         <section class="pi-group" aria-labelledby={`pi-${g.id}`}>
           <h2 id={`pi-${g.id}`}>{g.label}</h2>

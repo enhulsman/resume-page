@@ -41,7 +41,7 @@ const w = pageWords.article;
     {lead && <p class="art-lead">{lead}</p>}
   </header>
 
-  <aside class="art-side">
+  <aside class="art-side" id="art-side">
     {hasWindow && <div class="art-window" data-glass-moment={moment}><Fragment set:html={windowHtml} /></div>}
     <div class="art-stick">
       {contents.length > 0 && (
