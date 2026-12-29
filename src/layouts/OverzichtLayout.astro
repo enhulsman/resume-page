@@ -18,7 +18,7 @@ import "../styles/overzicht.css";
 import "../styles/day-night.css";
 
 export type Props = MetadataProps & { current?: "projects" | "blog" | "resume" | "contact";
-  /** /projects and the project pages: a card opens into its page (carry.js). The id of the last part both need before the first paint. */
+  /** The homepage, /projects and the project pages: a card opens into its page (carry.js). The id of the last part both need before the first paint. */
   carry?: string;
 };
 const { current, carry, ...meta } = Astro.props;

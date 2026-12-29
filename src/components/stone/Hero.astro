@@ -26,10 +26,13 @@ const lights = glassCards.map((c) => ({
 
 <script is:inline>
   // the cards wait for their arrival from the first paint, only when it will run; if arrival.js
-  // never starts, they show after 2.5 s
+  // never starts, they show after 2.5 s. Coming from a project page they do not wait: that page's
+  // title and light travel to its card (carry.js), so the card has to be there
   (function () {
     var h = document.documentElement;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches || new URLSearchParams(location.search).has('t')) return;
+    var a = window.navigation && navigation.activation, from = a && a.from && a.from.url;
+    if ('onpagereveal' in window && from && /^\/projects\/[^/]+\/?$/.test(new URL(from).pathname)) return;
     h.classList.add('arrive-pending');
     setTimeout(function () { h.classList.remove('arrive-pending'); }, 2500);
   })();
@@ -39,7 +42,7 @@ const lights = glassCards.map((c) => ({
     <h1 id="hero-name" class="hero-name" data-ink={site.name}>{site.name}</h1>
     <p class="hero-intro">{homeSections.role} {homeSections.intro}</p>
   </div>
-  <ul class="cards" aria-label={homeSections.headings.projects}>
+  <ul id="hero-cards" class="cards" aria-label={homeSections.headings.projects}>
     {glassCards.map((c, i) => <li {...lights[i]}><GlassCard card={c} index={i + 1} /></li>)}
   </ul>
 </section>
