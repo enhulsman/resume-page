@@ -1,0 +1,3 @@
+- [x] 1. Browser tests: hero cards both ways, every project link, the pressed link, a fresh load home, the phone's row, other links and reduced motion
+- [x] 2. carry.js, the hero's inline script, the homepage's layout prop
+- [x] 3. Judged by Ezra in the preview, after the morph was reshaped (one box, no see-through glass)
