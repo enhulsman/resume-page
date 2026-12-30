@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { glassCards, lightSet, bandTune, shiftTune } from '../src/config/glass.ts';
 import { cardState, evalParam, fieldAt, pixelAt, shapeCoverage, PERIOD, REF } from '../src/scripts/glass/model.js';
-import { packLayers, STRIDE } from '../src/scripts/glass/shader.js';
+import { packLayers, STRIDE, needs } from '../src/scripts/glass/shader.js';
 import { LEAN } from '../src/scripts/glass/pointer.js';
 import { STILL_T } from '../src/scripts/glass/shapes.js';
 import { contrast } from './lib/contrast.mjs';
@@ -278,4 +278,14 @@ test('a shape keeps its composition: moved, scaled and fitted to a short pane as
     }
   }
   assert.equal(REF.w, 296);
+});
+
+// ---------- a card pays only for its own shape ----------
+
+test('Each card is drawn by a program that holds only its own shapes: ANNA and Henk never pay for the pool or the walls', () => {
+  const need = (id) => new Set(moments(20).map((t) => { const c = glassCards.find((g) => g.id === id); return needs(cardState(c.light, t, c.base, c.tune, c.distance, c.wash).layers); }));
+  assert.deepEqual([...need('anna')], [4]);
+  assert.deepEqual([...need('henk')], [4]);
+  assert.deepEqual([...need('homelab')], [2]);
+  assert.deepEqual([...need('sandbox')], [1]);
 });
