@@ -25,6 +25,7 @@
 // including panes off screen and while the loop is held. The page fade blends pictures of
 // the whole page. While printing, the panes draw by day. __glass.look reports the set in use.
 import { cardState, GLASS, PERIOD, REF, toRef } from './model.js';
+import { STILL_T } from './shapes.js';
 import { createRenderer } from './shader.js';
 import { slowFrom, busyFrom } from './guard.js';
 import { leanToward, pointer, NEAR } from './pointer.js';
@@ -32,7 +33,6 @@ import { leanToward, pointer, NEAR } from './pointer.js';
 const params = new URLSearchParams(location.search);
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const frozen = params.has('t') ? +params.get('t') : null;
-const STILL_T = 2.4; // a moment where every light is well inside its card
 
 let guardOn = params.get('guard') !== 'off';
 let busyMs = busyFrom(params.get('busy'));
@@ -112,11 +112,11 @@ function fit(c) {
 function render(c, t) {
   const { x, y, near } = c.off;
   const leaning = Math.abs(x) > 0.01 || Math.abs(y) > 0.01 || near > 0.001;
-  // the light moved by its lean: every layer shifted alike, the card's own tune kept
-  const tune = leaning ? Array.from({ length: 8 }, (_, j) => ({ ...(c.tune?.[j] ?? {}), dx: (c.tune?.[j]?.dx ?? 0) + x, dy: (c.tune?.[j]?.dy ?? 0) + y })) : c.tune;
+  // the light pulled by its lean: every layer alike, the card's own tune kept, a wall never moved
+  const tune = leaning ? Array.from({ length: 8 }, (_, j) => ({ ...(c.tune?.[j] ?? {}), push: [x, y] })) : c.tune;
   // dim and far: until its glow is 1 the light sits further back (softer) and fainter
   const g = c.glow;
-  const state = cardState(c.light, t, c.base, tune, c.distance * (1 - NEAR * near) * (g < 1 ? 1 + 2.2 * (1 - g) : 1), c.wash);
+  const state = cardState(c.light, t, c.base, tune, c.distance * (1 - NEAR * near) * (g < 1 ? 1 + 2.2 * (1 - g) : 1), c.wash, c.size.h);
   if (g < 1) { const k = g * g * (3 - 2 * g); state.layers = state.layers.map((L) => ({ ...L, opacity: (L.opacity ?? 1) * k })); }
   state.quiet = c.quiet;
   r.draw(state, { size: c.size, radius: c.radius, px: c.px, glass: GLASS, target: { w: c.canvas.width, h: c.canvas.height } });

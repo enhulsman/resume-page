@@ -94,7 +94,7 @@ test('Lights in config (projects): one per project except ANNA, the hero three t
   const ids = [...details.map((d) => d.id), ...register.map((r) => r.id)].sort();
   assert.equal(ids.length, 9);
   assert.deepEqual(Object.keys(projectLights).sort(), ids);
-  for (const id of ['henk', 'homelab', 'sandbox']) {
+  for (const id of ['homelab', 'sandbox']) {
     assert.equal(projectLights[id].card, glassCards.find((c) => c.id === id), `${id}: its hero card`);
   }
   const lights = Object.entries(projectLights);
@@ -127,11 +127,16 @@ test('Finance Bot\'s own hue: 30 degrees from every other project light and from
 
 // ---- /projects on a phone: each card's light in its band ----
 
-test('phoneBand: every project has a band; the narrow lights are drawn larger there, the bands as they are; Finance Bot keeps its jade', () => {
-  const wide = phoneBand('henk');
+test('phoneBand: every project has a band; Homelab\'s and the sandbox\'s shapes fit whole at its foot, the narrow lights are drawn larger there, the bands as they are; Finance Bot keeps its jade', () => {
+  const wide = phoneBand('herdr');
   assert.deepEqual(wide, { dx: 74, dy: 22, k: 1.05 });
-  for (const id of ['homelab', 'herdr', 'pytaiga']) assert.deepEqual(phoneBand(id), wide, id);
-  for (const id of ['site', 'bible', 'chat', 'sandbox']) assert.ok(phoneBand(id).k >= 1.5, `${id}: drawn larger (${phoneBand(id).k})`);
+  for (const id of ['henk', 'pytaiga']) assert.deepEqual(phoneBand(id), wide, id);
+  for (const id of ['homelab', 'sandbox']) {
+    const { dx, dy, k, foot } = phoneBand(id);
+    assert.deepEqual([dx, dy, k], [0, 0, 1], `${id}: its whole width`);
+    assert.ok(foot >= 0.4 && foot <= 0.6, `${id}: under the text (${foot})`);
+  }
+  for (const id of ['site', 'bible', 'chat']) assert.ok(phoneBand(id).k >= 1.5, `${id}: drawn larger (${phoneBand(id).k})`);
   for (const id of Object.keys(projectLights)) assert.ok(phoneBand(id).k >= 1, `${id}: never smaller than on a desktop`);
   const fin = phoneBand('finance');
   assert.equal(fin.tune.length, projectLights.finance.card.tune.length, 'the same layers');

@@ -136,22 +136,6 @@ test('each card sits at its own distance behind the glass', () => {
   assert.deepEqual(glassCards.map(c => c.distance), [0.35, 0.8, 0.5, 0.45]);
 });
 
-test('the sun sets into the ground: below the horizon it never shows, at any moment', () => {
-  const homelab = glassCards.find(c => c.id === 'homelab');
-  for (let t = 0; t < 10; t += 0.25) {
-    const s = cardState(homelab.light, t, homelab.base, homelab.tune, homelab.distance);
-    const ground = s.layers[1];
-    const top = ground.cy - ground.sy;
-    assert.ok(top > 200 && top < 240, `t=${t}: the horizon stays put, near 60% height (${top.toFixed(0)})`);
-    assert.ok(ground.cy + ground.sy > 360, `t=${t}: the ground reaches the card's bottom`);
-    // 30 px under the horizon, straight below the sun: the ground's colour, not the sun's
-    const y = top + 30;
-    const p = pixelAt(s, s.layers[0].cx, y), g = ground.color;
-    assert.ok(ground.sx > 600, `t=${t}: the ground runs past both card edges`);
-    assert.ok(Math.abs(p[0] - p[2]) < 60, `t=${t}: sun shows under the horizon (${p.map(Math.round)}) vs ground ${g}`);
-  }
-});
-
 test('a layer can sit nearer the glass than its card: `dist` scales the card\'s distance for it', () => {
   const tune = [{ dist: 0.5, set: { sigma: 0.05 } }, { set: { sigma: 0.05 } }];
   const study = cardState(3, 2.2).layers.map(L => L.sigma);
@@ -160,12 +144,9 @@ test('a layer can sit nearer the glass than its card: `dist` scales the card\'s 
   assert.ok(Math.abs(s.layers[1].sigma - (0.05 * 0.4 + study[1] * 0.6)) < 1e-9);
 });
 
-test('Homelab: the sun is nearer than the ground, and the ground fades out before the readout', () => {
+test('Homelab: its lamps and their glow sit nearer the glass than the card', () => {
   const h = glassCards.find(c => c.id === 'homelab');
-  assert.ok(h.tune[0].dist < 1);
-  const g = h.tune[1].set;
-  assert.ok(g.g1 <= 300, `ground has faded to stone by y ${g.g1}`);
-  assert.ok(g.color.reduce((a, b) => a + b) / 3 > 120, 'the ground is a muted plum, not near-black');
+  for (const t of h.tune) assert.equal(t.dist, 0.45);
 });
 
 test('a light can lean: `lean` adds to its shear and keeps the sway', () => {
@@ -182,10 +163,10 @@ test('a wash: one faint broad light under the rest, so the ribs show across the 
   assert.equal(s.layers.length, cardState(1, 2).layers.length + 1);
 });
 
-test('a light switched off is dropped, so every card fits the shader\'s three layers', () => {
+test('a light switched off is dropped, so every card draws at most four', () => {
   for (const c of glassCards) {
     const s = cardState(c.light, 3, c.base, c.tune, c.distance, c.wash);
-    assert.ok(s.layers.length <= 3, `${c.id}: ${s.layers.length} layers`);
+    assert.ok(s.layers.length <= 4, `${c.id}: ${s.layers.length} layers`);
     assert.ok(s.layers.every(L => (L.opacity ?? 1) > 0), `${c.id}: no dead layers`);
   }
 });

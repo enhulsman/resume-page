@@ -21,6 +21,7 @@ import { withLook, turn } from './lib/look.mjs';
 import { countContexts } from './lib/webgl-contexts.mjs';
 import { parseColor, contrast } from './lib/contrast.mjs';
 import { glassCards, projectLights, hueInk, lightSet } from '../src/config/glass.ts';
+import { cardState, pixelAt } from '../src/scripts/glass/model.js';
 
 const BASE = process.env.BASE || 'http://localhost:4321';
 const PANES = '[data-glass="ribbed"]';
@@ -157,6 +158,45 @@ for (const path of ['/', '/projects']) {
       assert.deepEqual(errors, []);
     });
   }
+}
+
+// ---------- the model and the shader draw the same light ----------
+
+/** In the page: each shown pane of the hero's two shapes, its set in the look, and a grid of its canvas pixels. */
+const drawnGrid = (look) => [...document.querySelectorAll('[data-glass="ribbed"]')].filter((el) => +el.dataset.light >= 5 && el.offsetParent && el.getBoundingClientRect().width > 0).map((el) => {
+  const cv = el.querySelector('canvas'), box = el.getBoundingClientRect(), read = (v) => (v ? JSON.parse(v) : undefined);
+  const day = { base: read(el.dataset.base), tune: read(el.dataset.tune), wash: read(el.dataset.wash), distance: +el.dataset.distance };
+  const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, px = [];
+  for (let i = 1; i < 24; i++) for (let j = 1; j < 16; j++) {
+    const x = Math.round((cv.width * i) / 24), y = Math.round((cv.height * j) / 16), o = 4 * (y * cv.width + x);
+    px.push([x, y, d[o], d[o + 1], d[o + 2]]);
+  }
+  return { light: +el.dataset.light, set: look === 'night' ? { ...day, ...read(el.dataset.night) } : day, quiet: el.dataset.quiet !== 'off', w: cv.width, ratio: box.height / box.width, px };
+});
+
+for (const [path, width] of [['/', 1440], ['/projects', 1440], ['/projects', 390]]) {
+  test(`The hero's shapes on ${path} at ${width}: what WebGL draws is what the model computes, by day and by night`, async () => {
+    const { page } = await pageFor(`agree-${path}`, `${path}?t=2.4`);
+    await size(page, width);
+    for (const look of ['day', 'night']) {
+      await turn(page, look);
+      await glassLook(page, look);
+      for (const t of [0, 2.4, 7.4]) {
+        await page.evaluate((t) => window.__glass.at(t), t);
+        await frames(page, 2);
+        const panes = await page.evaluate(drawnGrid, look);
+        assert.ok(new Set(panes.map((p) => p.light)).size >= 2, `${panes.length} panes`);
+        for (const p of panes) {
+          const k = 296 / p.w, h = 296 * p.ratio, c = p.set;
+          const state = cardState(p.light, t, c.base, c.tune, c.distance, c.wash, h);
+          state.quiet = p.quiet ? { y0: h * 0.79, y1: h * 0.88, keep: 0.3 } : null;
+          const off = p.px.map(([x, y, ...rgb]) => { const m = pixelAt(state, (x + 0.5) * k, (y + 0.5) * k); return Math.max(...rgb.map((v, j) => Math.abs(v - m[j]))); }).sort((a, b) => a - b);
+          const mid = off[off.length >> 1], high = off[Math.floor(off.length * 0.95)];
+          assert.ok(mid <= 2 && high <= 10, `light ${p.light}, ${look}, t=${t}: off by ${mid.toFixed(1)} in the middle, ${high.toFixed(1)} at the 95th percentile`);
+        }
+      }
+    }
+  });
 }
 
 // ---------- glass-material "Both sets in the page" ----------

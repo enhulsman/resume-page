@@ -4,7 +4,7 @@
 export const MAX_LAYERS = 8;
 /** vec4s per layer; the last holds ox, rot, and the pivot (px, py) it turns about. */
 export const STRIDE = 8;
-const KIND = { ellipse: 0, band: 1, drop: 2 };
+const KIND = { ellipse: 0, band: 1, drop: 2, pool: 3 };
 
 const VS = `#version 300 es
 in vec2 aPos;           // 0..1 over the card quad
@@ -15,7 +15,15 @@ void main() {
   gl_Position = vec4(aPos.x * 2.0 - 1.0, 1.0 - aPos.y * 2.0, 0.0, 1.0);
 }`;
 
-const FS = `#version 300 es
+/**
+ * What a card's layers need beyond an ellipse, one bit each. Each combination is a program of its own:
+ * a software renderer runs every branch of a shader for every pixel, so one program for all shapes
+ * made every card pay for them (drawing the hero took half as long again).
+ */
+const WALLS = 1, POOL = 2, DRAWN = 4; // DRAWN: the band and the drop
+export const needs = (layers) => layers.reduce((n, L) => n | (L.kind === 'pool' ? POOL : L.kind === 'ellipse' ? (L.ws > 0 ? WALLS : 0) : DRAWN), 0);
+
+const FS = (need) => `#version 300 es
 precision highp float;
 in vec2 vLocal;
 uniform vec3 uBase;          // 0..255
@@ -40,6 +48,11 @@ out vec4 outColor;
 float Phi(float x) { x = clamp(x, -6.0, 6.0); return 0.5 * (1.0 + tanh(0.7978845608 * (x + 0.044715 * x * x * x))); }
 float soft(float sd, float s) { return Phi(-sd / max(s, 1e-4)); }
 
+float bridge(vec2 at, vec2 a, vec2 b, vec2 fl, float half_, float melt) {
+  vec2 pa = (at - a) * fl, ba = (b - a) * fl;
+  return exp((half_ - length(pa - clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0) * ba)) / melt);
+}
+
 float coverage(int i, float X0, float Y0) {
   int o = i * ${STRIDE};
   vec4 a = uL[o], b = uL[o+1], c = uL[o+2], d = uL[o+3], r = uL[o+${STRIDE - 1}];
@@ -56,9 +69,12 @@ float coverage(int i, float X0, float Y0) {
     vec2 q = abs(vec2((x - cx) / max(abs(sx), 4.0), (Y - cy) / max(abs(sy), 4.0))); // sizes never cross zero
     float pn = uL[o+6].w; // superellipse norm, 2 = ellipse
     float dq = pn == 2.0 ? length(q) : pow(pow(q.x, pn) + pow(q.y, pn), 1.0 / pn);
-    return soft(dq - 1.0, sigma);
+    float cov = soft(dq - 1.0, sigma);
+${need & WALLS ? `    // between walls (c = left, right, softness): as shapeCoverage() in model.js
+    if (c.z > 0.0) cov *= soft(c.x + c.z - X, 0.5 * c.z) * soft(X - c.y + c.z, 0.5 * c.z);` : ''}
+    return cov;
   }
-  if (kind == 1) {
+${need & DRAWN ? `  if (kind == 1) {
     vec4 w2 = uL[o+6];
     float yc = c.x + c.y * sin(6.283185307 * x / c.z + c.w) + w2.x * sin(6.283185307 * x / w2.y + w2.z);
     float hh = a.y > 0.5 ? 10.0 + abs(d.x) : d.x;            // band: a.y = 1 when d.x is hq (floor 10 px)
@@ -70,7 +86,16 @@ float coverage(int i, float X0, float Y0) {
   float k = -px * bb + py * aa;
   float sd = k < 0.0 ? length(vec2(px, py)) - 1.0
            : (k > aa * h ? length(vec2(px, py - h)) : px * aa + py * bb - 1.0);
-  return soft(sd, sigma);
+  ${need & POOL ? 'if (kind == 2) ' : ''}return soft(sd, sigma);` : ''}
+${need & POOL ? `  // a pool: up to four discs melted together, as in model.js; packLayers() says what sits where
+  vec4 w = uL[o+6]; float melt = uL[o+5].w, e = 0.0; vec2 at = vec2(X - cx, Y - cy), fl = vec2(1.0, shear);
+  vec3 q0 = vec3(sx, sy, h), q1 = c.xyz, q2 = vec3(c.w, d.x, w.x), q3 = w.yzw;
+${[0, 1, 2, 3].map((n) => `  if (q${n}.z > 0.0) e += exp((q${n}.z - length((at - q${n}.xy) * fl)) / melt);`).join('\n')}
+  if (r.z > 0.0) { // bridges: r.z half their width, r.w the ring closed
+    e += bridge(at, q0.xy, q1.xy, fl, r.z, melt) + bridge(at, q1.xy, q2.xy, fl, r.z, melt) + bridge(at, q2.xy, q3.xy, fl, r.z, melt);
+    if (r.w > 0.5) e += bridge(at, q3.xy, q0.xy, fl, r.z, melt);
+  }
+  return soft(-melt * log(max(e, 1e-30)), sigma);` : '  return 0.0;'}
 }
 
 vec3 field(float X, float Y) {
@@ -163,6 +188,12 @@ export function packLayers(layers) {
       L.amp2 ?? 0, L.lam2 ?? 1e9, L.phase2 ?? 0, L.pn ?? 2,
       L.ox ?? 0, L.rot ?? 0, L.px ?? L.cx ?? 0, L.py ?? L.cy ?? L.y0 ?? 0,
     ];
+    if (L.kind === 'ellipse') [v[8], v[9], v[10]] = [L.wl ?? 0, L.wr ?? 0, L.ws ?? 0];
+    if (L.kind === 'pool') { // four discs (x, y, r) in the slots the other kinds use for their own shape
+      const disc = (n) => [L['x' + n] ?? 0, L['y' + n] ?? 0, L['r' + n] ?? 0];
+      [v[3], v[4], v[6]] = disc(1); [v[8], v[9], v[10]] = disc(2); [v[11], v[12], v[24]] = disc(3); [v[25], v[26], v[27]] = disc(4);
+      v[7] = L.flat; v[23] = L.melt; v[30] = L.link ?? 0; v[31] = L.ring ?? 0;
+    }
     a.set(v, o);
   });
   return a;
@@ -171,17 +202,26 @@ export function packLayers(layers) {
 export function createRenderer(canvas) {
   const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true });
   if (!gl) return null;
-  const prog = gl.createProgram();
-  gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VS));
-  gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FS));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  const vs = compile(gl, gl.VERTEX_SHADER, VS);
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
-  const loc = gl.getAttribLocation(prog, 'aPos');
-  const U = {};
-  for (const n of ['uSize', 'uBase', 'uL', 'uCount', 'uGlass', 'uLine', 'uD', 'uA', 'uTable', 'uSeam2', 'uCard', 'uPx', 'uGlassOn', 'uQuiet', 'uInk', 'uInkP', 'uInkCol']) U[n] = gl.getUniformLocation(prog, n);
+  const programs = new Map();
+  /** The program for these needs, built when a pane first asks for it. */
+  function program(need) {
+    if (programs.has(need)) return programs.get(need);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FS(need)));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    const U = {};
+    for (const n of ['uSize', 'uBase', 'uL', 'uCount', 'uGlass', 'uLine', 'uD', 'uA', 'uTable', 'uSeam2', 'uCard', 'uPx', 'uGlassOn', 'uQuiet', 'uInk', 'uInkP', 'uInkCol']) U[n] = gl.getUniformLocation(prog, n);
+    const made = { prog, U, loc: gl.getAttribLocation(prog, 'aPos') };
+    programs.set(need, made);
+    return made;
+  }
+  program(DRAWN); // a context that cannot build one says so here, where panes.js catches it
 
   // one texture per ink source: a shared renderer draws many panes, each may bring its own ink
   const inks = new WeakMap();
@@ -214,6 +254,7 @@ export function createRenderer(canvas) {
       gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, w, h);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.disable(gl.SCISSOR_TEST);
+      const { prog, U, loc } = program(needs(state.layers.slice(0, MAX_LAYERS)));
       gl.useProgram(prog);
       gl.enableVertexAttribArray(loc);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);

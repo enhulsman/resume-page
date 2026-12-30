@@ -679,7 +679,13 @@ test('window text reads at 4.5:1, measured: every window, its title, ANNA\'s wor
     }
     await page.$eval(`${TERM} [data-glass="frosted"]`, (w) => w.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await frames(page, 4);
-    const term = await windowContrast(page, 'terminal', ['.glass-title', '.terminal-user', '.terminal-separator', '.terminal-path', '.terminal-dollar', '.terminal-cmd', '.terminal-accent', '.terminal-dim', '.terminal-error', '.term-body > div']);
+    // the reflection moves with the hero's lights: their brightest moments, then back to the still one
+    const term = [];
+    for (const t of [0, 5, 7.5, 2.4]) {
+      await page.evaluate((t) => window.__glass.at(t), t);
+      await frames(page, 2);
+      term.push(...(await windowContrast(page, 'terminal', ['.glass-title', '.terminal-user', '.terminal-separator', '.terminal-path', '.terminal-dollar', '.terminal-cmd', '.terminal-accent', '.terminal-dim', '.terminal-error', '.term-body > div'])).map((w) => ({ ...w, t })));
+    }
     const seen = (list, sel) => list.filter((w) => w.sel === sel);
     for (const sel of ['.glass-title', '.aw-work-t', '.msg .who']) assert.ok(seen(anna, sel).length, `${look}: ANNA's window: ${sel} measured`);
     for (const id of homeConfig.projectChapters) for (const sel of ['.glass-title', '.pw-text', '.pw-quiet']) assert.ok(projects.some((w) => w.id === id && w.sel === sel), `${look}: ${id}'s window: ${sel} measured`);
