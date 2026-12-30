@@ -1,0 +1,3 @@
+- [x] 1. Unit tests for the two shapes; a browser test that WebGL and the model agree
+- [x] 2. shapes.js, the pool with bridges and the walls in model.js and shader.js, the tunes in glass.ts
+- [x] 3. Judged by Ezra in the preview, by day and by night
