@@ -4,7 +4,7 @@
 export const MAX_LAYERS = 8;
 /** vec4s per layer; the last holds ox, rot, and the pivot (px, py) it turns about. */
 export const STRIDE = 8;
-const KIND = { ellipse: 0, band: 1, drop: 2 };
+const KIND = { ellipse: 0, band: 1, drop: 2, pool: 3 };
 
 const VS = `#version 300 es
 in vec2 aPos;           // 0..1 over the card quad
@@ -56,7 +56,9 @@ float coverage(int i, float X0, float Y0) {
     vec2 q = abs(vec2((x - cx) / max(abs(sx), 4.0), (Y - cy) / max(abs(sy), 4.0))); // sizes never cross zero
     float pn = uL[o+6].w; // superellipse norm, 2 = ellipse
     float dq = pn == 2.0 ? length(q) : pow(pow(q.x, pn) + pow(q.y, pn), 1.0 / pn);
-    return soft(dq - 1.0, sigma);
+    // between walls (c = left, right, softness): as shapeCoverage() in model.js
+    float room = c.z > 0.0 ? soft(c.x + c.z - X, 0.5 * c.z) * soft(X - c.y + c.z, 0.5 * c.z) : 1.0;
+    return soft(dq - 1.0, sigma) * room;
   }
   if (kind == 1) {
     vec4 w2 = uL[o+6];
@@ -64,6 +66,16 @@ float coverage(int i, float X0, float Y0) {
     float hh = a.y > 0.5 ? 10.0 + abs(d.x) : d.x;            // band: a.y = 1 when d.x is hq (floor 10 px)
     float sg = b.z != 0.0 ? abs(b.z) / max(abs(hh), 1e-3) : sigma; // band: b.z = edge softness in px
     return soft((abs(Y - yc) - hh) / hh, sg);
+  }
+  if (kind == 3) { // up to four discs melted together, as in model.js; packLayers() says what sits where
+    vec4 w = uL[o+6]; float melt = uL[o+5].w, e = 0.0;
+    vec3 q[4]; q[0] = vec3(sx, sy, h); q[1] = c.xyz; q[2] = vec3(c.w, d.x, w.x); q[3] = w.yzw;
+    for (int n = 0; n < 4; n++) if (q[n].z > 0.0) e += exp((q[n].z - length(vec2(X - cx - q[n].x, (Y - cy - q[n].y) * shear))) / melt);
+    if (r.z > 0.0) for (int n = 0; n < (r.w > 0.5 ? 4 : 3); n++) { // bridges: r.z half their width, r.w the ring closed
+      vec3 m = q[n], k = q[(n + 1) % 4]; vec2 fl = vec2(1.0, shear), pa = (vec2(X - cx, Y - cy) - m.xy) * fl, ba = (k.xy - m.xy) * fl;
+      e += exp((r.z - length(pa - clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0) * ba)) / melt);
+    }
+    return soft(-melt * log(max(e, 1e-30)), sigma);
   }
   float px = abs((x - cx) / sx), py = -(Y - cy) / sy;
   float bb = 1.0 / h, aa = sqrt(max(1.0 - bb * bb, 1e-6));
@@ -163,6 +175,12 @@ export function packLayers(layers) {
       L.amp2 ?? 0, L.lam2 ?? 1e9, L.phase2 ?? 0, L.pn ?? 2,
       L.ox ?? 0, L.rot ?? 0, L.px ?? L.cx ?? 0, L.py ?? L.cy ?? L.y0 ?? 0,
     ];
+    if (L.kind === 'ellipse') [v[8], v[9], v[10]] = [L.wl ?? 0, L.wr ?? 0, L.ws ?? 0];
+    if (L.kind === 'pool') { // four discs (x, y, r) in the slots the other kinds use for their own shape
+      const disc = (n) => [L['x' + n] ?? 0, L['y' + n] ?? 0, L['r' + n] ?? 0];
+      [v[3], v[4], v[6]] = disc(1); [v[8], v[9], v[10]] = disc(2); [v[11], v[12], v[24]] = disc(3); [v[25], v[26], v[27]] = disc(4);
+      v[7] = L.flat; v[23] = L.melt; v[30] = L.link ?? 0; v[31] = L.ring ?? 0;
+    }
     a.set(v, o);
   });
   return a;

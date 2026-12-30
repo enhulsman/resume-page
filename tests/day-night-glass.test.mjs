@@ -10,11 +10,14 @@ import { GROUND } from '../src/config/looks.ts';
 import { parseColor, contrast, luminance } from './lib/contrast.mjs';
 
 // ---- the day, as `main` had it (150d04e, recorded on 16 December 2026 from src/config/glass.ts) ----
+// ANNA's flame (drawn larger), Homelab's and Claude Sandbox's tunes and phone bands: recorded again on 29 December 2026, when their
+// two lights became shapes of their projects' ideas (scripts/glass/shapes.js). Grounds, washes, distances,
+// hues did not change (the sandbox's room and light are deeper by day, so that both show), nor did any other project's light.
 
-const ANNA_TUNE = [{ scale: 1.9, dy: 10, set: { color: [242, 168, 112], sigma: 1, opacity: 0.75 } }, { set: { opacity: 0 } }, { scale: 1.45, stretch: [0.8, 1.15], lean: 0.15, dy: -22, set: { color: [214, 58, 34], color2: [255, 196, 96], g0: 150, g1: 300, sigma: 0.07 } }];
+const ANNA_TUNE = [{ scale: 1.9, dy: 10, set: { color: [242, 168, 112], sigma: 1, opacity: 0.75 } }, { set: { opacity: 0 } }, { scale: 1.78, stretch: [0.76, 1.13], lean: 0.15, dy: -16, set: { color: [214, 58, 34], color2: [255, 196, 96], g0: 150, g1: 300, sigma: 0.07 } }];
 const HENK = { base: [223, 220, 216], tune: [{ scale: 0.95, set: { color: [128, 170, 226], color2: [48, 92, 172], g0: 130, g1: 260, sigma: 0.1 } }], wash: { color: [120, 156, 210], opacity: 0.18 }, distance: 0.8 };
-const HOMELAB = { base: [231, 216, 207], tune: [{ scale: 1.5, dy: -3, dist: 0.45, set: { color: [255, 180, 104], color2: [242, 92, 80], g0: 115, g1: 255, sigma: 0.05 } }, { ground: 150, dy: -55, set: { sx: 900, color: [150, 122, 150], color2: [226, 212, 208], g0: 222, g1: 292, sigma: 0.018 } }, { set: { opacity: 0 } }], wash: { color: [236, 160, 132], opacity: 0.18 }, distance: 0.5 };
-const SANDBOX = { base: [224, 222, 210], tune: [{ scale: 2.2, set: { color: [196, 214, 160], sigma: 1, opacity: 0.6 } }, { scale: 1.12, dy: 10, set: { color: [214, 234, 150], color2: [86, 140, 50], g0: 140, g1: 290, sigma: 0.07, opacity: 1 } }], wash: { color: [150, 188, 110], opacity: 0.18 }, distance: 0.45 };
+const HOMELAB = { base: [231, 216, 207], tune: [{ dist: 0.45, set: { color: [255, 180, 104], sigma: 30 } }, { dist: 0.45, set: { color: [255, 180, 104], color2: [242, 92, 80], sigma: 6 } }], wash: { color: [236, 160, 132], opacity: 0.18 }, distance: 0.5 };
+const SANDBOX = { base: [224, 222, 210], tune: [{ set: { color: [196, 214, 160], color2: [164, 192, 112], g0: 40, g1: 330, sigma: 0.35, opacity: 1 } }, { set: { color: [148, 190, 82], color2: [86, 140, 50], sigma: 0.07 } }], wash: { color: [150, 188, 110], opacity: 0.18 }, distance: 0.45 };
 const DAY = {
   cards: {
     anna: { base: [230, 220, 208], tune: ANNA_TUNE, wash: { color: [236, 150, 96], opacity: 0.2 }, distance: 0.35 },
@@ -30,7 +33,7 @@ const DAY = {
     site: { base: [230, 220, 208], tune: [{ scale: 1.9, dy: 10, set: { color: [242, 168, 112], sigma: 1, opacity: 0.75 } }, { set: { opacity: 0 } }, { scale: 1.2, dy: -10, set: { color: [214, 90, 50], color2: [255, 196, 96], g0: 150, g1: 300, sigma: 0.09 } }], wash: { color: [236, 150, 96], opacity: 0.2 }, distance: 0.5 },
   },
   bands: {
-    henk: { dx: 74, dy: 22, k: 1.05 }, homelab: { dx: 74, dy: 22, k: 1.05 }, sandbox: { dx: 46, dy: 16, k: 1.5 },
+    henk: { dx: 74, dy: 22, k: 1.05 }, homelab: { dx: 0, dy: 0, k: 1, foot: 0.56 }, sandbox: { dx: 0, dy: 0, k: 1, foot: 0.46 },
     finance: { dx: 74, dy: 22, k: 1.05, tune: [{ scale: 2.6, dy: -30, set: { color: [150, 214, 164], sigma: 1 } }, { scale: 1.25, stretch: [1, 2.4], dy: -24, lean: 0.15, set: { color: [214, 240, 220], color2: [52, 150, 78], g0: 150, g1: 230, sigma: 0.08 } }] },
     bible: { dx: 50, dy: 86, k: 1.6 }, pytaiga: { dx: 74, dy: 22, k: 1.05 }, chat: { dx: 46, dy: 16, k: 1.6 }, herdr: { dx: 74, dy: 22, k: 1.05 }, site: { dx: 50, dy: 52, k: 1.7 },
   },
@@ -39,7 +42,7 @@ const DAY = {
     anna: 'radial-gradient(ellipse 52% 44% at 50% 58%, rgb(214 58 34 / 0.62) 0%, rgb(214 58 34 / 0) 100%), radial-gradient(ellipse 80% 75% at 50% 52%, rgb(236 150 96 / 0.5) 0%, rgb(236 150 96 / 0) 100%)',
     henk: 'radial-gradient(ellipse 52% 44% at 50% 58%, rgb(128 170 226 / 0.62) 0%, rgb(128 170 226 / 0) 100%), radial-gradient(ellipse 80% 75% at 50% 52%, rgb(120 156 210 / 0.5) 0%, rgb(120 156 210 / 0) 100%)',
     homelab: 'radial-gradient(ellipse 52% 44% at 50% 58%, rgb(255 180 104 / 0.62) 0%, rgb(255 180 104 / 0) 100%), radial-gradient(ellipse 80% 75% at 50% 52%, rgb(236 160 132 / 0.5) 0%, rgb(236 160 132 / 0) 100%)',
-    sandbox: 'radial-gradient(ellipse 52% 44% at 50% 58%, rgb(214 234 150 / 0.62) 0%, rgb(214 234 150 / 0) 100%), radial-gradient(ellipse 80% 75% at 50% 52%, rgb(150 188 110 / 0.5) 0%, rgb(150 188 110 / 0) 100%)',
+    sandbox: 'radial-gradient(ellipse 52% 44% at 50% 58%, rgb(148 190 82 / 0.62) 0%, rgb(148 190 82 / 0) 100%), radial-gradient(ellipse 80% 75% at 50% 52%, rgb(150 188 110 / 0.5) 0%, rgb(150 188 110 / 0) 100%)',
   },
 };
 
@@ -88,14 +91,15 @@ test('Every light has both sets: the hero\'s four start from the approved pictur
   assert.deepEqual(by.henk.night.base, [26, 30, 40]);
   assert.deepEqual(by.homelab.night.base, [38, 26, 30]);
   assert.deepEqual(by.sandbox.night.base, [28, 34, 25]);
-  // the mock's tunes (night.mjs): ANNA's halo deeper and fainter, Homelab's plum ground darker, the moss's halo deeper
+  // the mock's tunes (night.mjs): ANNA's halo deeper and fainter, the moss's halo deeper (Homelab's plum ground went with its sunset)
   assert.deepEqual(lightSet(by.anna, 'night').tune[0].set.color, [222, 104, 44]);
   assert.equal(lightSet(by.anna, 'night').tune[0].set.opacity, 0.5);
-  assert.deepEqual(lightSet(by.homelab, 'night').tune[1].set.color, [104, 74, 120]);
-  assert.deepEqual(lightSet(by.homelab, 'night').tune[1].set.color2, [46, 32, 52]);
   assert.deepEqual(lightSet(by.sandbox, 'night').tune[0].set.color, [112, 150, 70]);
   assert.equal(lightSet(by.sandbox, 'night').tune[0].set.opacity, 0.45);
   assert.deepEqual(lightSet(by.henk, 'night').tune, by.henk.tune, 'Henk keeps the day\'s tune');
+  const { sigma, ...lamps } = lightSet(by.homelab, 'night').tune[1].set, { sigma: daySigma, ...day } = by.homelab.tune[1].set;
+  assert.deepEqual(lamps, day, 'Homelab\'s lamps keep the day\'s colours');
+  assert.ok(sigma > daySigma && lightSet(by.homelab, 'night').tune[0].set.opacity > 0.6, 'softer, in a stronger glow');
 });
 
 test('Every light has both sets: the day values are main\'s, unchanged', () => {
@@ -136,9 +140,11 @@ test('lightSet by night: the night ground and wash, the night tune or the day\'s
 test('The phone band: by day the tune main drew; by night the night layers set lower, their colour gradient moved with them', () => {
   // main's ProjectGlassCard: every layer moved by the band's (dx, dy) and scaled by k, from the band's own layers or the card's
   const mainShift = (dx, dy, k, tune) => tune.map((t) => (t ? { ...t, dx: (t.dx ?? 0) + dx, dy: (t.dy ?? 0) + dy, scale: (t.scale ?? 1) * k } : t));
+  // a shape's band is fitted to the band's foot instead
+  const footed = (tune, foot) => (foot ? tune.map((t) => ({ ...t, foot })) : tune);
   for (const [id, l] of Object.entries(projectLights)) {
     const b = DAY.bands[id];
-    assert.deepEqual(bandTune(l.card, id, 'day'), mainShift(b.dx, b.dy, b.k, b.tune ?? DAY.projects[id].tune), `${id}: the band by day`);
+    assert.deepEqual(bandTune(l.card, id, 'day'), footed(mainShift(b.dx, b.dy, b.k, b.tune ?? DAY.projects[id].tune), b.foot), `${id}: the band by day`);
     assert.deepEqual(shiftTune(l.card.tune, 28), mainShift(28, 0, 1, DAY.projects[id].tune), `${id}: the light's half by day`);
     const night = bandTune(l.card, id, 'night');
     const from = phoneBand(id).night?.tune ?? lightSet(l.card, 'night').tune;
@@ -162,7 +168,7 @@ test('fallbackFor: by day (and with no look) as before; by night built from the 
   for (const c of lights().values()) {
     const night = fallbackFor(c, 'night');
     const n = lightSet(c, 'night');
-    const layer = n.tune.find((t) => t?.set?.color2) ?? n.tune.find((t) => t?.set?.color);
+    const layer = n.tune.findLast((t) => t?.set?.color2) ?? n.tune.find((t) => t?.set?.color);
     assert.match(night, /radial-gradient/, c.id);
     assert.ok(night.includes(`rgb(${n.wash.color.join(' ')} / 0.5)`), `${c.id}: the night wash in ${night}`);
     assert.ok(night.includes(`rgb(${layer.set.color.join(' ')} / 0.62)`), `${c.id}: the night light's colour in ${night}`);
@@ -187,7 +193,7 @@ test('The hue ink in both looks: by night the same hue, at 4.5:1 on the night gr
     const ink = hueInk(c, 'night');
     assert.equal(ink, expected[c.id], `${c.id}: design decision 5's value`);
     const rgb = rgbOf(ink);
-    const from = c.tune.find((t) => t?.set?.color2).set.color2;
+    const from = c.tune.findLast((t) => t?.set?.color2).set.color2;
     assert.ok(contrast(rgb, GROUND.night) >= 4.5, `${c.id}: ${contrast(rgb, GROUND.night).toFixed(2)}:1 on the night ground`);
     assert.ok(hueGap(rgb, from) <= 3, `${c.id}: hue ${hue(rgb).toFixed(1)} against its source's ${hue(from).toFixed(1)}`);
     // no lighter than needed: one step (k - 0.01) darker falls under 4.5:1, unless the source already passes

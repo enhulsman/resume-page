@@ -26,10 +26,10 @@ test('the list in config: the hero, ANNA, the three project windows and the term
   assert.deepEqual(glassMoments.slice(2, 5), [...home.projectChapters], 'the project windows, in their chapters\' order');
 });
 
-test('the shipped picks: each card at Ezra\'s distance, Homelab\'s sun nearer still', () => {
+test('the shipped picks: each card at Ezra\'s distance, Homelab\'s lamps nearer still', () => {
   assert.deepEqual(glassCards.map((c) => c.distance), [0.35, 0.8, 0.5, 0.45]);
   const homelab = glassCards.find((c) => c.id === 'homelab');
-  assert.equal(homelab.tune[0].dist, 0.45, 'the sun layer');
+  assert.equal(homelab.tune[0].dist, 0.45, 'the lamps\' glow');
   for (const c of glassCards) assert.ok(c.distance >= 0 && c.distance <= 1.5, `${c.id} within 0..1.5`);
 });
 
@@ -259,7 +259,7 @@ test('each card\'s no-WebGL ground is a soft radial gradient of its own light\'s
     assert.match(bg, /radial-gradient/, c.id);
     assert.doesNotMatch(bg, /linear-gradient|conic-gradient/, `${c.id}: no hard shapes`);
     // the light's colour is the card's own: its hard-edged layer's
-    const layer = c.tune.find((t) => t?.set?.color2) ?? c.tune.find((t) => t?.set?.color);
+    const layer = c.tune.findLast((t) => t?.set?.color2) ?? c.tune.find((t) => t?.set?.color);
     assert.ok(bg.includes(`rgb(${layer.set.color.join(' ')}`), `${c.id}: ${bg}`);
     // soft: every gradient fades out to nothing, never a hard stop
     for (const g of bg.match(/radial-gradient\((?:[^()]|\([^()]*\))*\)/g)) assert.match(g, /\/ 0\)\s*100%\)$/, `${c.id}: ${g}`);
@@ -279,7 +279,7 @@ test('each window has a glow of soft radial lights in config: the flame for ANNA
     assert.ok(g.lights[0].at[0] < g.lights[1].at[0] && g.lights[0].at[1] < g.lights[1].at[1], `${id}: diagonal`);
   }
   // Henk's and the sandbox's are their cards' own lights
-  const deep = (id) => glassCards.find((c) => c.id === id).tune.find((t) => t?.set?.color2).set.color2.join();
+  const deep = (id) => glassCards.find((c) => c.id === id).tune.findLast((t) => t?.set?.color2).set.color2.join();
   assert.equal(windowGlows.henk.lights[1].color.join(), deep('henk'));
   assert.equal(windowGlows.sandbox.lights[1].color.join(), deep('sandbox'));
   assert.equal(windowGlows.flame.lights.length, 3);
@@ -577,7 +577,7 @@ test('the index mark\'s colour is its card\'s light, darkened only as far as 4.5
     const k = contrast(ink.slice(0, 3), '#EEEAE3');
     assert.ok(k >= 4.5, `${c.id}: ${k.toFixed(2)}:1 on stone`);
     assert.ok(k < 6.5, `${c.id}: not darkened past what it needs (${k.toFixed(2)}:1)`);
-    const layer = c.tune.find((t) => t?.set?.color2);
+    const layer = c.tune.findLast((t) => t?.set?.color2);
     const from = layer.set.color2;
     const dh = Math.abs(hue(from) - hue(ink));
     assert.ok(Math.min(dh, 360 - dh) < 4, `${c.id}: hue ${hue(ink).toFixed(0)} keeps its light's ${hue(from).toFixed(0)}`);

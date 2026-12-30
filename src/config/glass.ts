@@ -11,6 +11,8 @@ export interface LayerTune {
   dist?: number;
   /** Added to the layer's shear: the shape leans, its sway kept. */
   lean?: number;
+  /** A shape (scripts/glass/shapes.js) fitted to this share of its pane, at the bottom. */
+  foot?: number;
   set?: { color?: RGB; color2?: RGB; g0?: number; g1?: number; sigma?: number; opacity?: number; h?: number };
 }
 
@@ -21,7 +23,10 @@ export interface GlassCard {
   /** The number the readout leads with ('' for ANNA, whose fact is a phrase). */
   value: string;
   readout: string;
-  /** Which of the study's fitted lights: 0 flame, 1 tide, 2 mist, 3 dusk, 4 moss. */
+  /**
+   * Which light: the study's fitted 0 flame, 1 tide, 2 mist, 3 dusk, 4 moss, or a shape drawn for its
+   * project (scripts/glass/shapes.js): 5 Homelab, 6 Claude Sandbox.
+   */
   light: number;
   /** The card's own colour, 0..255; the glass never shades it, only the light. */
   base: [number, number, number];
@@ -75,20 +80,23 @@ const STONE: GlassCard['base'] = [226, 221, 213];
 const tint = (d: RGB): GlassCard['base'] => STONE.map((v, j) => v + d[j]) as RGB;
 
 // Study units: the card is 296 x 360; the title sits above y 80, the readout below y 300.
-// Every light gets one hard contour (sigma ~0.05-0.12: a few px) for the ribs to break.
+// ANNA's and Henk's lights are the study's, each with one hard contour (sigma ~0.05-0.12: a few px) for
+// the ribs to break. Homelab's and Claude Sandbox's shapes (places and motion) are scripts/glass/shapes.js;
+// here are their colours and edges.
+// The first layer's colour is its page's near light, the first two-colour layer the card's own hue
+// (pageLights, fallbackFor, hueInk), so a shape can change without changing any of those.
 const ANNA_TUNE: GlassCard['tune'] = [
   { scale: 1.9, dy: 10, set: { color: [242, 168, 112], sigma: 1.0, opacity: 0.75 } },
   { set: { opacity: 0 } },
-  { scale: 1.45, stretch: [0.8, 1.15], lean: 0.15, dy: -22, set: { color: [214, 58, 34], color2: [255, 196, 96], g0: 150, g1: 300, sigma: 0.07 } },
+  { scale: 1.78, stretch: [0.76, 1.13], lean: 0.15, dy: -16, set: { color: [214, 58, 34], color2: [255, 196, 96], g0: 150, g1: 300, sigma: 0.07 } },
 ];
 const HOMELAB_TUNE: GlassCard['tune'] = [
-  { scale: 1.5, dy: -3, dist: 0.45, set: { color: [255, 180, 104], color2: [242, 92, 80], g0: 115, g1: 255, sigma: 0.05 } },
-  { ground: 150, dy: -55, set: { sx: 900, color: [150, 122, 150], color2: [226, 212, 208], g0: 222, g1: 292, sigma: 0.018 } },
-  { set: { opacity: 0 } },
+  { dist: 0.45, set: { color: [255, 180, 104], sigma: 30 } },
+  { dist: 0.45, set: { color: [255, 180, 104], color2: [242, 92, 80], sigma: 6 } },
 ];
 const SANDBOX_TUNE: GlassCard['tune'] = [
-  { scale: 2.2, set: { color: [196, 214, 160], sigma: 1.0, opacity: 0.6 } },
-  { scale: 1.12, dy: 10, set: { color: [214, 234, 150], color2: [86, 140, 50], g0: 140, g1: 290, sigma: 0.07, opacity: 1 } },
+  { set: { color: [196, 214, 160], color2: [164, 192, 112], g0: 40, g1: 330, sigma: 0.35, opacity: 1 } },
+  { set: { color: [148, 190, 82], color2: [86, 140, 50], sigma: 0.07 } },
 ];
 export const glassCards: GlassCard[] = [
   // the flame: a soft halo, then one hard-edged tongue, yellow at its root, red at the tip
@@ -100,15 +108,14 @@ export const glassCards: GlassCard[] = [
   card('henk', 'Henk', 0, v => `${v} ports · 0 inbound`, 1, tint([-3, -1, 3]), 'dark', 0.8, { color: [120, 156, 210], opacity: 0.18 }, [40, 110, 235], [
     { scale: 0.95, set: { color: [128, 170, 226], color2: [48, 92, 172], g0: 130, g1: 260, sigma: 0.1 } },
   ], { base: [26, 30, 40], wash: { color: [44, 70, 130], opacity: 0.22 } }),
-  // the sunset: a sun disc, yellow above and coral below, setting into a plum ground that fills
-  // everything below the horizon, so the sun never shows again under it
-  // by night the plum ground under the horizon goes deep (night.mjs), so the sun stands out of it
-  card('homelab', 'Homelab', 0, v => `${v} machines`, 3, tint([5, -5, -6]), 'dark', 0.5, { color: [236, 160, 132], opacity: 0.18 }, [240, 78, 70], HOMELAB_TUNE,
-    { base: [38, 26, 30], wash: { color: [130, 60, 62], opacity: 0.18 }, tune: retune(HOMELAB_TUNE!, { 1: { color: [104, 74, 120], color2: [46, 32, 52] } }) }),
-  // the moss: a pale halo, and a hard-rimmed pod, lit at the top
-  // by night the pale halo deeper and fainter (night.mjs)
-  card('sandbox', 'Claude Sandbox', 1, v => `${v} risk`, 4, tint([-2, 1, -3]), 'dark', 0.45, { color: [150, 188, 110], opacity: 0.18 }, [100, 170, 30], SANDBOX_TUNE,
-    { base: [28, 34, 25], wash: { color: [66, 100, 42], opacity: 0.2 }, tune: retune(SANDBOX_TUNE!, { 0: { color: [112, 150, 70], opacity: 0.45 } }) }),
+  // the four machines: four lights of four sizes, joined by thin bridges, over their faint halo
+  card('homelab', 'Homelab', 0, v => `${v} machines`, 5, tint([5, -5, -6]), 'dark', 0.5, { color: [236, 160, 132], opacity: 0.18 }, [240, 78, 70], HOMELAB_TUNE,
+    { base: [38, 26, 30], wash: { color: [130, 60, 62], opacity: 0.18 }, tune: retune(HOMELAB_TUNE!, { 0: { color: [206, 92, 58], opacity: 0.75 }, 1: { sigma: 9 } }) }),
+  // the room: its faint light, and a curious one inside that leans on the walls and never passes them
+  // by night the pale light deeper and fainter (night.mjs); by day the room is full and its light darker
+  // than it, or neither shows on the pale card
+  card('sandbox', 'Claude Sandbox', 1, v => `${v} risk`, 6, tint([-2, 1, -3]), 'dark', 0.45, { color: [150, 188, 110], opacity: 0.18 }, [100, 170, 30], SANDBOX_TUNE,
+    { base: [28, 34, 25], wash: { color: [66, 100, 42], opacity: 0.2 }, tune: retune(SANDBOX_TUNE!, { 0: { color: [112, 150, 70], color2: [112, 150, 70], opacity: 0.45 }, 1: { color: [214, 234, 150] } }) }),
 ];
 
 // What may be glass (Ezra, 2026-11-10, changed 2026-11-11): any object that genuinely holds
@@ -122,13 +129,13 @@ const rgba = (c: RGB, a: number) => `rgb(${c.join(' ')} / ${a})`;
 
 /**
  * A card without WebGL: its ground (--base) under a soft radial gradient of its own light, the
- * layer with the hard contour (the flame's tongue, the tide, the sun, the pod) over its wash.
+ * layer with the hard contour (the flame's tongue, the tide, the lamps, the light in the room) over its wash.
  * Computed at build time; every gradient fades to nothing, so there is no edge.
  */
 export function fallbackFor(c: GlassCard, look: Look = 'day'): string {
   const set = lightSet(c, look);
   const tune = set.tune ?? [];
-  const layer = tune.find((t) => t?.set?.color2) ?? tune.find((t) => t?.set?.color);
+  const layer = tune.findLast((t) => t?.set?.color2) ?? tune.find((t) => t?.set?.color);
   const col = (layer?.set?.color ?? set.wash.color) as RGB;
   return [
     `radial-gradient(ellipse 52% 44% at 50% 58%, ${rgba(col, 0.62)} 0%, ${rgba(col, 0)} 100%)`,
@@ -149,7 +156,7 @@ const lum = (c: RGB) => {
  * 4.5:1 on the night ground needs.
  */
 export function hueInk(c: GlassCard, look: Look = 'day'): string {
-  const layer = (c.tune ?? []).find((t) => t?.set?.color2);
+  const layer = (c.tune ?? []).findLast((t) => t?.set?.color2);
   const from = (layer?.set?.color2 ?? c.wash.color) as RGB;
   if (look === 'night') {
     const ground = lum(GROUND.night);
@@ -238,7 +245,7 @@ const ownLight = (id: ProjectLightId, light: number, base: GlassCard['base'], wa
 
 export const projectLights: Record<ProjectLightId, ProjectLight> = {
   henk: { near: [128, 170, 226], deep: [48, 92, 172], card: heroCard('henk') },
-  // the sun, and the plum ground it sets into
+  // the lamps, and the dusk around them
   homelab: { near: [255, 180, 104], deep: [176, 120, 150], card: heroCard('homelab') },
   sandbox: { near: [196, 224, 140], deep: [86, 140, 50], card: heroCard('sandbox') },
   // the mist's shape (a deep haze, one tilted pale band), in jade: Finance Bot's own
@@ -293,18 +300,22 @@ export const projectLights: Record<ProjectLightId, ProjectLight> = {
 
 /**
  * A card's light on a phone (/projects at 760 px and below), where it sits in a band along the
- * card's bottom, under the text: moved by (dx, dy) study px and scaled by k. The bands and the sun
- * fill that band as they are; the narrow lights (a flame, a pod) are drawn larger there and the mist
+ * card's bottom, under the text: moved by (dx, dy) study px and scaled by k. The bands
+ * fill it as they are; the narrow lights (a flame, a pod) are drawn larger there and the mist
  * higher, or they read as a tinted box (Ezra, 2026-11-14).
  */
 export interface PhoneBand {
   dx: number; dy: number; k: number;
+  /** A shape's band: the whole composition fitted to this share of the band, at its foot, in both looks. */
+  foot?: number;
   /** The light's own layers on a phone, where the card's would not carry. */
   tune?: GlassCard['tune'];
   /** By night, for a band with a tune of its own: its night layers, on the same terms as a card's (design decision 4). */
   night?: { tune: NonNullable<GlassCard['tune']> };
 }
 const BAND: PhoneBand = { dx: 74, dy: 22, k: 1.05 };
+/** Homelab's and Claude Sandbox's shapes keep their whole width on a phone, under the text. */
+const FOOT: PhoneBand = { dx: 0, dy: 0, k: 1, foot: 0.56 };
 const FINANCE_BAND: NonNullable<GlassCard['tune']> = [
   { scale: 2.6, dy: -30, set: { color: [150, 214, 164], sigma: 1.0 } },
   { scale: 1.25, stretch: [1, 2.4], dy: -24, lean: 0.15, set: { color: [214, 240, 220], color2: [52, 150, 78], g0: 150, g1: 230, sigma: 0.08 } },
@@ -321,7 +332,7 @@ const phoneBands: Partial<Record<ProjectLightId, Partial<PhoneBand>>> = {
   site: { dx: 50, dy: 52, k: 1.7 },
   bible: { dx: 50, dy: 86, k: 1.6 },
   chat: { dx: 46, dy: 16, k: 1.6 },
-  sandbox: { dx: 46, dy: 16, k: 1.5 },
+  homelab: FOOT, sandbox: { ...FOOT, foot: 0.46 },
 };
 export const phoneBand = (id: string): PhoneBand => ({ ...BAND, ...(phoneBands[id as ProjectLightId] ?? {}) });
 /**
@@ -331,8 +342,6 @@ export const phoneBand = (id: string): PhoneBand => ({ ...BAND, ...(phoneBands[i
  */
 const NIGHT_DROP = 60;
 const nightPlaces: Partial<Record<ProjectLightId, Partial<Pick<PhoneBand, 'dx' | 'dy' | 'k'>>>> = {
-  sandbox: { dy: 130, k: 1.25 },
-  homelab: { dy: 112 },
   finance: { dy: 60 },
 };
 type Tune = NonNullable<GlassCard['tune']>;
@@ -344,10 +353,11 @@ export const shiftTune = (tune: Tune, dx: number, dy = 0, k = 1): Tune =>
  * it is (phoneBand: its place, and its own layers or the card's); by night the night set's layers (or
  * the band's own night layers) at the band's night place. A night drop moves each layer's colour
  * gradient (`set.g0`, `set.g1`, which cardState writes after the move) down with it, so the light
- * keeps its colours.
+ * keeps its colours. A shape's band (`foot`) is placed alike in both looks.
  */
 export function bandTune(c: GlassCard, id: string, look: Look = 'day'): Tune {
   const b = phoneBand(id);
+  if (b.foot) return shiftTune(lightSet(c, look).tune ?? [], b.dx, b.dy, b.k).map((t) => (t ? { ...t, foot: b.foot } : t));
   if (look === 'day') return shiftTune(b.tune ?? c.tune ?? [], b.dx, b.dy, b.k);
   const at = nightPlaces[id as ProjectLightId] ?? {};
   const dy = at.dy ?? b.dy + NIGHT_DROP, by = dy - b.dy;

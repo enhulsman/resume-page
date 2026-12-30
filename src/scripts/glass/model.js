@@ -3,17 +3,21 @@
 // shader.js is the GLSL twin of pixelAt(); keep the two in step.
 // Units are the study's card px: every card is drawn as a 296 x 360 card, scaled.
 import spec from './params.json' with { type: 'json' };
+import { SHAPES, DRAWN_H } from './shapes.js';
 
 export const REF = { w: 296, h: 360 };
 /** Study px per CSS px for a card drawn `cssWidth` wide. */
 export const toRef = (cssWidth) => REF.w / cssWidth;
 export const GLASS = spec.glass;
 export const PERIOD = 10; // seconds; every motion loops on it
-export const LIGHTS = spec.cards.length;
+/** The study's five fitted lights, then the hero's two shapes (shapes.js). */
+const CARDS = [...spec.cards, ...SHAPES];
+export const LIGHTS = CARDS.length;
 
-// A param is a number or {c, s:[..], k:[..], cycles?}: c + cycles*2pi*t/T + sum_h s[h] sin(2pi(h+1)t/T) + k[h] cos(..)
+// A param is a number, {keys: [[t, v], ...]} (keyed below), or {c, s:[..], k:[..], cycles?}: c + cycles*2pi*t/T + sum_h s[h] sin(2pi(h+1)t/T) + k[h] cos(..)
 export function evalParam(p, t) {
   if (typeof p === 'number') return p;
+  if (p.keys) return keyed(p.keys, t);
   let v = p.c;
   const w = (2 * Math.PI * t) / PERIOD;
   const n = Math.max(p.s?.length ?? 0, p.k?.length ?? 0);
@@ -21,6 +25,26 @@ export function evalParam(p, t) {
   if (p.cycles) v += (p.cycles * 2 * Math.PI * t) / PERIOD; // a travelling phase: whole cycles per loop
   if (p.noise) v += noise(p.noise, t);
   return v;
+}
+
+/**
+ * A slow periodic curve through [t, v] moments (cubic, its speed seamless too). It never passes a key:
+ * a high or low key is where it turns, and two equal keys hold it level (Fritsch-Butland slopes).
+ */
+function keyed(keys, t0) {
+  const n = keys.length;
+  const key = (i) => { const j = ((i % n) + n) % n; return [keys[j][0] + (PERIOD * (i - j)) / n, keys[j][1]]; };
+  let t = ((t0 % PERIOD) + PERIOD) % PERIOD;
+  if (t < keys[0][0]) t += PERIOD;
+  let i = n - 1;
+  while (keys[i][0] > t) i--;
+  const slope = (j) => {
+    const [ta, a] = key(j - 1), [tb, b] = key(j), [tc, c] = key(j + 1);
+    const h0 = tb - ta, h1 = tc - tb, d0 = (b - a) / h0, d1 = (c - b) / h1;
+    return d0 * d1 <= 0 ? 0 : (3 * (h0 + h1)) / ((2 * h1 + h0) / d0 + (h1 + 2 * h0) / d1);
+  };
+  const [ta, a] = key(i), [tb, b] = key(i + 1), h = tb - ta, u = (t - ta) / h, v = 1 - u;
+  return a * v * v * (1 + 2 * u) + b * u * u * (3 - 2 * u) + h * u * v * (slope(i) * v - slope(i + 1) * u);
 }
 
 // deterministic flicker: sum of incommensurate sines, still periodic over PERIOD
@@ -44,9 +68,13 @@ const evalVec = (v, t) => v.map((x) => evalParam(x, t));
  * The motion stays the study's.
  * `blur` is the distance dial: how far behind the glass the light sits. At 0 a retuned layer
  * keeps its own edge, at 1 every edge is as soft as the study's, above 1 softer still.
+ * The hero's shapes (layers with `at`) move and scale as one composition, and `h`, the pane's height
+ * in study px, fits them to it from top to bottom. `push` ([x, y]) is the pointer's pull: it moves a
+ * light like dx and dy, but never its walls, and a walled light only until it presses them.
  */
-export function cardState(i, t, base, tune, blur = 0, wash) {
-  const c = spec.cards[i];
+export function cardState(i, t, base, tune, blur = 0, wash, h) {
+  const c = CARDS[i];
+  const fit = h ? Math.min(1.12, Math.max(0.4, h / DRAWN_H)) : 1, tall = h ?? DRAWN_H;
   const layers = c.layers.map((L, j) => {
       const out = { kind: L.kind };
       for (const [k, v] of Object.entries(L)) {
@@ -56,8 +84,8 @@ export function cardState(i, t, base, tune, blur = 0, wash) {
       const T = tune?.[j];
       const studySigma = out.sigma;
       const far = Math.max(1, blur);
-      if (!T) { if (far > 1 && out.sigma != null) out.sigma *= far; return out; }
-      if (T.scale) for (const k of ['sx', 'sy', 'half', 'hq']) if (out[k] != null) out[k] *= T.scale;
+      if (!T) { if (far > 1 && out.sigma != null) out.sigma *= far; return out.at ? place(out, {}, fit, tall) : out; }
+      if (T.scale && !out.at) for (const k of ['sx', 'sy', 'half', 'hq']) if (out[k] != null) out[k] *= T.scale;
       let study = studySigma;
       if (T.stretch) {
         out.sx *= T.stretch[0]; out.sy *= T.stretch[1];
@@ -68,8 +96,9 @@ export function cardState(i, t, base, tune, blur = 0, wash) {
         out.cy = out.cy - out.sy + T.ground; out.sy = T.ground;
       }
       if (T.lean) out.shear = (out.shear ?? 0) + T.lean;
-      if (T.dx) for (const k of ['cx']) if (out[k] != null) out[k] += T.dx;
-      if (T.dy) for (const k of ['cy', 'y0', 'g0', 'g1']) if (out[k] != null) out[k] += T.dy;
+      const [pushX, pushY] = T.push ?? [0, 0], dx = (T.dx ?? 0) + pushX, dy = (T.dy ?? 0) + pushY;
+      if (dx && !out.at) for (const k of ['cx']) if (out[k] != null) out[k] += dx;
+      if (dy && !out.at) for (const k of ['cy', 'y0', 'g0', 'g1']) if (out[k] != null) out[k] += dy;
       if (T.set) {
         if (T.set.color && !T.set.color2) delete out.color2;
         Object.assign(out, T.set);
@@ -79,10 +108,46 @@ export function cardState(i, t, base, tune, blur = 0, wash) {
         const k = Math.min(1, Math.max(0, d));
         out.sigma = (out.sigma * (1 - k) + study * k) * Math.max(1, d);
       }
-      return out;
+      return out.at ? place(out, T, fit, tall) : out;
     }).filter((L) => (L.opacity ?? 1) > 0);
   if (wash) layers.unshift({ kind: 'ellipse', cx: REF.w / 2, cy: REF.h / 2, sx: 1.45 * REF.w, sy: 1.45 * REF.h, sigma: 1, shear: 0, color: wash.color, opacity: wash.opacity });
   return { base: base ?? c.base, layers };
+}
+
+/**
+ * One layer of a shape, its composition scaled about `at`, moved, then fitted to the pane's height, or
+ * with `foot` to that share of it at the bottom.
+ */
+const ROW = 0.58;
+function place(L, { scale: k = 1, dx = 0, dy = 0, push: [px, py] = [0, 0], foot = 1 }, whole, h) {
+  if (L.rowx) {
+    const row = foot < 1;
+    // in a low band the lights stand in a row, round, at ROW of their size, centred in its free foot
+    if (row) {
+      [1, 2, 3, 4].forEach((n) => { L['x' + n] = L.rowx[n - 1]; L['y' + n] = L.rowy[n - 1]; L['r' + n] *= ROW; });
+      L.link *= 0.8; L.ring = 0;
+      const cy = h - 48; L.g0 = cy - 32; L.g1 = cy + 34; L.cy = cy + py; L.cx += px;
+    }
+    delete L.rowx; delete L.rowy;
+    if (row) { delete L.at; return L; }
+  }
+  const fit = whole * foot, down = h * (1 - foot);
+  const [ax, ay] = L.at;
+  const x = (v) => ax + (v - ax) * k + dx, y = (v) => (ay + (v - ay) * k + dy) * fit + down;
+  const each = (keys, f) => { for (const key of keys) if (L[key] != null) L[key] = f(L[key]); };
+  each(['cx', 'wl', 'wr'], x);
+  each(['cy', 'y0', 'g0', 'g1'], y);
+  each(['sx', 'lam', 'lam2', 'melt', 'r1', 'r2', 'r3', 'r4', 'link', 'x1', 'x2', 'x3', 'x4'], (v) => v * k);
+  each(['sy', 'half', 'amp', 'amp2', 'y1', 'y2', 'y3', 'y4'], (v) => v * k * fit);
+  if (L.shear) L.shear /= fit;
+  if (L.kind === 'pool') L.flat /= fit;
+  // a wave's phase counts from x = 0: slide it so that it, too, scales about `at`
+  if (L.kind === 'band') L.ox = ax * (1 - k) + dx + px;
+  if (L.cx != null) L.cx += px;
+  each(['cy', 'y0', 'g0', 'g1'], (v) => v + py * fit);
+  if (L.wl != null && 1.5 * L.sx < L.wr - L.wl) L.cx = Math.min(L.wr - 0.75 * L.sx, Math.max(L.wl + 0.75 * L.sx, L.cx));
+  delete L.at;
+  return L;
 }
 
 // ---- CPU mirror of the fragment shader (used by tests and the numeric checks) ----
@@ -104,11 +169,23 @@ export function layerFrame(L, X0, Y0) {
 export function shapeCoverage(L, X0, Y0) {
   const [X, Y] = layerFrame(L, X0, Y0);
   const x = L.shear ? X - L.shear * (Y - (L.cy ?? 0)) : X;
+  if (L.kind === 'pool') { // up to four discs melted together: one contour round them all (sigma in px)
+    let e = 0;
+    for (const n of [1, 2, 3, 4]) if (L['r' + n] > 0) e += Math.exp((L['r' + n] - Math.hypot(X - L.cx - L['x' + n], (Y - L.cy - L['y' + n]) * L.flat)) / L.melt);
+    if (L.link > 0) for (const [m, n] of L.ring ? [[1, 2], [2, 3], [3, 4], [4, 1]] : [[1, 2], [2, 3], [3, 4]]) { // a thin bridge from light to light
+      const ax = X - L.cx - L['x' + m], ay = (Y - L.cy - L['y' + m]) * L.flat, bx = L['x' + n] - L['x' + m], by = (L['y' + n] - L['y' + m]) * L.flat;
+      const u = Math.min(1, Math.max(0, (ax * bx + ay * by) / (bx * bx + by * by)));
+      e += Math.exp((L.link - Math.hypot(ax - u * bx, ay - u * by)) / L.melt);
+    }
+    return soft(-L.melt * Math.log(Math.max(e, 1e-30)), L.sigma);
+  }
   if (L.kind === 'ellipse') {
     const sx = Math.max(Math.abs(L.sx), 4), sy = Math.max(Math.abs(L.sy), 4); // sizes never cross zero
     const dx = (x - L.cx) / sx, dy = (Y - L.cy) / sy, pn = L.pn ?? 2;
     const d = pn === 2 ? Math.hypot(dx, dy) : (Math.abs(dx) ** pn + Math.abs(dy) ** pn) ** (1 / pn);
-    return soft(d - 1, L.sigma);
+    // between walls: nothing of it passes them, whatever its shape
+    const room = L.ws > 0 ? soft(L.wl + L.ws - X, L.ws / 2) * soft(X - L.wr + L.ws, L.ws / 2) : 1;
+    return soft(d - 1, L.sigma) * room;
   }
   if (L.kind === 'band') {
     let yc = L.y0 + L.amp * Math.sin((2 * Math.PI * x) / L.lam + L.phase);
