@@ -215,3 +215,19 @@ test('a path that only starts with "henk" is not redirected', async () => {
   const res = await worker.fetch(new Request('https://hulsman.dev/henkie'), makeEnv());
   assert.notEqual(res.status, 301);
 });
+
+// herdr-android became kudde (30 December 2026); links to its old page must keep working.
+for (const path of ['/projects/HerdrAndroid', '/projects/HerdrAndroid/']) {
+  test(`${path} redirects permanently to kudde's page`, async () => {
+    const res = await worker.fetch(new Request(`https://hulsman.dev${path}`), notFoundAssets());
+    assert.equal(res.status, 301);
+    assert.equal(res.headers.get('Location'), 'https://hulsman.dev/projects/Kudde');
+  });
+}
+
+test('only that page is redirected: the post keeps its address, and a longer name is no match', async () => {
+  for (const path of ['/blog/herdr-android', '/projects/HerdrAndroidX', '/projects/HerdrAndroid/x']) {
+    const res = await worker.fetch(new Request(`https://hulsman.dev${path}`), makeEnv());
+    assert.notEqual(res.status, 301, path);
+  }
+});

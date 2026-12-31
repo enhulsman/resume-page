@@ -1,0 +1,7 @@
+- [x] 1. Tests for the new address, the texts, the numbers, `theme` and `uname`, seen failing first
+- [x] 2. kudde's page and pictures, the forward, the post's note
+- [x] 3. `theme`, the Astro version, This site's page
+- [x] 4. The moved numbers
+- [x] 5. Vaste Grond's entry, page and light
+- [x] 6. kudde's agent list picture left out: the one in its repository shows a real machine name, so the page has three pictures
+- [x] 7. Looked at by Ezra in the preview; go given on 31 December 2026

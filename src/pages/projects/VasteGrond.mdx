@@ -1,0 +1,47 @@
+---
+title: "Vaste Grond"
+description: "A Dutch app for keeping up spiritual habits, alone or with your small group"
+date: 2026-12-01
+preview: "https://vastegrond.app"
+tech: ["Expo", "React Native", "Hono", "Cloudflare Workers"]
+stats:
+  - { value: "7", label: "habits, each daily or weekly" }
+  - { value: "365", label: "verses, one a day" }
+  - { value: "0", label: "habits a leader can see" }
+layout: "../../layouts/ProjectLayout.astro"
+showcase: false
+dateLabel: "In alpha since"
+hook: "A Dutch web app for keeping up spiritual habits, alone or together with your kring. You tick off what you did, share a prayer request, and prepare the next evening. It's in alpha."
+---
+
+## What I Built
+
+**Habits you tick off.** Seven spiritual habits, like reading the Bible and praying, each one daily or weekly. You tick off what you did, a streak counts the days in a row, and a reminder comes at the time you pick. I have trouble keeping habits myself: normally I'd get sucked into the day and forget all about it. The reminder and the streak made me stop for a moment at the start of each day.
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; margin: 0.6em 0 1.4em;">
+  <img src="/images/projects/vastegrond-today.webp" alt="The Today screen: a streak of 12 days, the verse of the day from Psalm 40, and the habits to tick off" width="780" height="1688" loading="lazy" style="flex: 1 1 240px; min-width: 0; max-width: 320px; height: auto; border-radius: 12px; border: 1px solid rgba(128, 128, 128, 0.3);" />
+</div>
+
+**A verse a day.** 365 selections from the Dutch Statenvertaling, one for each day, with a question to think about.
+
+**A kring.** That's the Dutch word for what you'd probably call a Bible study group or a small group. Members share prayer requests and tap that they're praying along, share what struck them in the verse of the day, and see when the next evening is and what to read for it. You join with an invitation code, and everything else works without a kring too.
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; margin: 0.6em 0 0.6em;">
+  <img src="/images/projects/vastegrond-prayers.webp" alt="A kring's prayers: one prayer that was answered and two prayer requests" width="640" height="940" loading="lazy" style="flex: 1 1 200px; min-width: 0; max-width: 260px; height: auto; border-radius: 12px; border: 1px solid rgba(128, 128, 128, 0.3);" />
+  <img src="/images/projects/vastegrond-shared.webp" alt="Shared in the kring: a testimony about an answered prayer and a reflection on the verse of the day" width="640" height="940" loading="lazy" style="flex: 1 1 200px; min-width: 0; max-width: 260px; height: auto; border-radius: 12px; border: 1px solid rgba(128, 128, 128, 0.3);" />
+  <img src="/images/projects/vastegrond-evenings.webp" alt="A kring's evenings, each with its date, subject, whose place it is at and what to prepare" width="640" height="940" loading="lazy" style="flex: 1 1 200px; min-width: 0; max-width: 260px; height: auto; border-radius: 12px; border: 1px solid rgba(128, 128, 128, 0.3);" />
+</div>
+
+The names and messages on these screens are made up.
+
+## Key Decisions
+
+**The web first, the stores later.** It started as an Expo app for Android and iPhone, because I wanted it to be available for everyone. Then came the store fees, about 30 euros once for the Play Store and about 100 a year for Apple's App Store. That's a big commitment for an app that wasn't in alpha yet, and it's where the project stalled for months. What got it moving again was making the web build work as a PWA, with reminders through web push. I'd been using PWAs more myself, to avoid needing Play services or installing apps that work just fine on the web.
+
+**A leader sees days, not habits.** The leader of a kring sees on how many days each member ticked something off, never which habit or what they wrote. Doing it together is what makes the difference for me, since I can be pretty bad at keeping the promises I make to myself. It's accountability, and it shouldn't turn into surveillance.
+
+**The server owns the date.** Which day it is for you, and whether your streak is still alive, is worked out on the server from your timezone. Streaks are computed when you look at them, so there's no nightly reset job.
+
+## Outcome
+
+The first commit is from 18 May 2026, and it has been in alpha since 22 December. It works in the browser, on a phone or a computer, and it isn't in the App Store or Google Play yet. Everything in it is in Dutch. The whole story is in [the blog post](/blog/vaste-grond).

@@ -10,7 +10,7 @@
 import { groundHex } from '../../config/looks.ts';
 
 export const KEY = 'look';
-export const SOURCES = ['switch', 'device', 'storage', 'restore', 'test'];
+export const SOURCES = ['switch', 'terminal', 'device', 'storage', 'restore', 'test'];
 const DARK = '(prefers-color-scheme: dark)';
 
 const isLook = (look) => look === 'day' || look === 'night';

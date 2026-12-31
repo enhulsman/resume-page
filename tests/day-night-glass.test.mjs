@@ -29,13 +29,15 @@ const DAY = {
     bible: { base: [231, 221, 206], tune: [{ scale: 1.9, dy: 10, set: { color: [246, 200, 130], sigma: 1, opacity: 0.7 } }, { set: { opacity: 0 } }, { scale: 1.3, stretch: [0.9, 1.05], dy: -16, set: { color: [196, 104, 40], color2: [255, 214, 120], g0: 150, g1: 300, sigma: 0.08 } }], wash: { color: [240, 176, 100], opacity: 0.2 }, distance: 0.45 },
     pytaiga: { base: [223, 222, 213], tune: [{ scale: 0.95, set: { color: [132, 204, 190], color2: [36, 112, 112], g0: 130, g1: 260, sigma: 0.1 } }], wash: { color: [110, 180, 170], opacity: 0.2 }, distance: 0.6 },
     chat: { base: [225, 219, 215], tune: [{ scale: 2.2, set: { color: [206, 194, 230], sigma: 1, opacity: 0.6 } }, { scale: 1.1, dy: 10, set: { color: [210, 190, 244], color2: [96, 70, 160], g0: 140, g1: 290, sigma: 0.07, opacity: 1 } }], wash: { color: [176, 156, 214], opacity: 0.2 }, distance: 0.45 },
+    // Vaste Grond's wheat, recorded on 30 December 2026, when it joined
+    vastegrond: { base: [228, 222, 207], tune: [{ scale: 1.5, dy: -3, dist: 0.45, set: { color: [246, 226, 150], color2: [206, 176, 76], g0: 115, g1: 255, sigma: 0.05 } }, { ground: 150, dy: -55, set: { sx: 900, color: [160, 146, 84], color2: [222, 216, 192], g0: 222, g1: 292, sigma: 0.018 } }, { set: { opacity: 0 } }], wash: { color: [206, 190, 122], opacity: 0.2 }, distance: 0.5 },
     herdr: { base: [227, 219, 215], tune: [{ scale: 0.95, set: { color: [218, 188, 224], color2: [138, 92, 148], g0: 130, g1: 260, sigma: 0.1 } }], wash: { color: [200, 170, 206], opacity: 0.2 }, distance: 0.6 },
     site: { base: [230, 220, 208], tune: [{ scale: 1.9, dy: 10, set: { color: [242, 168, 112], sigma: 1, opacity: 0.75 } }, { set: { opacity: 0 } }, { scale: 1.2, dy: -10, set: { color: [214, 90, 50], color2: [255, 196, 96], g0: 150, g1: 300, sigma: 0.09 } }], wash: { color: [236, 150, 96], opacity: 0.2 }, distance: 0.5 },
   },
   bands: {
     henk: { dx: 74, dy: 22, k: 1.05 }, homelab: { dx: 0, dy: 0, k: 1, foot: 0.56 }, sandbox: { dx: 0, dy: 0, k: 1, foot: 0.46 },
     finance: { dx: 74, dy: 22, k: 1.05, tune: [{ scale: 2.6, dy: -30, set: { color: [150, 214, 164], sigma: 1 } }, { scale: 1.25, stretch: [1, 2.4], dy: -24, lean: 0.15, set: { color: [214, 240, 220], color2: [52, 150, 78], g0: 150, g1: 230, sigma: 0.08 } }] },
-    bible: { dx: 50, dy: 86, k: 1.6 }, pytaiga: { dx: 74, dy: 22, k: 1.05 }, chat: { dx: 46, dy: 16, k: 1.6 }, herdr: { dx: 74, dy: 22, k: 1.05 }, site: { dx: 50, dy: 52, k: 1.7 },
+    bible: { dx: 50, dy: 86, k: 1.6 }, pytaiga: { dx: 74, dy: 22, k: 1.05 }, chat: { dx: 46, dy: 16, k: 1.6 }, herdr: { dx: 74, dy: 22, k: 1.05 }, vastegrond: { dx: 74, dy: 22, k: 1.05 }, site: { dx: 50, dy: 52, k: 1.7 },
   },
   hue: { anna: 'rgb(130 100 49)', henk: 'rgb(48 92 172)', homelab: 'rgb(181 69 60)', sandbox: 'rgb(71 116 41)' },
   fallback: {
@@ -46,8 +48,8 @@ const DAY = {
   },
 };
 
-const TEN = ['anna', 'henk', 'homelab', 'sandbox', 'finance', 'bible', 'pytaiga', 'chat', 'herdr', 'site'];
-/** The ten lights by id: the hero's four, and every project's own. */
+const ELEVEN = ['anna', 'henk', 'homelab', 'sandbox', 'finance', 'bible', 'pytaiga', 'chat', 'herdr', 'vastegrond', 'site'];
+/** The eleven lights by id: the hero's four, and every project's own. */
 const lights = () => {
   const out = new Map(glassCards.map((c) => [c.id, c]));
   for (const [id, l] of Object.entries(projectLights)) if (!out.has(id)) out.set(id, l.card);
@@ -68,10 +70,10 @@ const rgbOf = (s) => parseColor(s).slice(0, 3);
 
 // ---------- glass-material "Every light has both sets" ----------
 
-test('Every light has both sets: each of the ten has a dark night ground of its own leaning to its wash, and a wash', () => {
+test('Every light has both sets: each of the eleven has a dark night ground of its own leaning to its wash, and a wash', () => {
   const all = lights();
-  assert.deepEqual([...all.keys()].sort(), [...TEN].sort());
-  for (const id of TEN) {
+  assert.deepEqual([...all.keys()].sort(), [...ELEVEN].sort());
+  for (const id of ELEVEN) {
     const c = all.get(id);
     assert.ok(c.night, `${id}: a night set`);
     const { base, wash } = c.night;
@@ -81,7 +83,7 @@ test('Every light has both sets: each of the ten has a dark night ground of its 
     assert.notDeepEqual(base, [0, 0, 0], `${id}: never pure black`);
     assert.equal(argmax(base), argmax(wash.color), `${id}: ground ${base} leans to its wash ${wash.color}`);
   }
-  const grounds = new Set(TEN.map((id) => all.get(id).night.base.join()));
+  const grounds = new Set(ELEVEN.map((id) => all.get(id).night.base.join()));
   assert.ok(grounds.size >= 8, `${grounds.size} different night grounds`);
 });
 

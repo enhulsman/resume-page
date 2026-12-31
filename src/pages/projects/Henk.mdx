@@ -5,7 +5,7 @@ date: 2026-07-20
 github: "https://github.com/enhulsman/henk"
 tech: ["Python", "Claude Agent SDK", "Docker", "Signal", "ntfy", "Tailscale", "pytest"]
 stats:
-  - { value: "3,660", label: "tests, SDK mocked out" }
+  - { value: "5,573", label: "tests, SDK mocked out" }
   - { value: "1", label: "owner; everyone else is dropped" }
   - { value: "4", label: "egress ports, zero inbound" }
   - { value: "exactly once", label: "event replay across restarts" }
@@ -41,6 +41,6 @@ import HenkFlow from "../../components/diagrams/HenkFlow.astro";
 
 ## Outcome
 
-Everything above was verified live on the Raspberry Pi 5 it runs on. A hostile payload attempting instruction override, out-of-registry tool calls, and env-var exfiltration produced a call pattern identical to a benign event, and Henk flagged the injection as a possible compromise of the alert source, lowering its confidence *because* the input was anomalous. An event published while the container was down was triaged exactly once after restart. Cap state survived a full rebuild redeploy. 3,660 tests cover the pipeline, permissions, and durability paths, with the SDK mocked out.
+Everything above was verified live on the Raspberry Pi 5 it runs on. A hostile payload attempting instruction override, out-of-registry tool calls, and env-var exfiltration produced a call pattern identical to a benign event, and Henk flagged the injection as a possible compromise of the alert source, lowering its confidence *because* the input was anomalous. An event published while the container was down was triaged exactly once after restart. Cap state survived a full rebuild redeploy. 5,573 tests cover the pipeline, permissions, and durability paths, with the SDK mocked out.
 
 The honest caveat, straight from the repo's own records: after the verification window, production went nine days with zero real events, so the cadence defaults remain untuned. Henk is a correctly-built, thoroughly-verified agent, the incident volume just hasn't arrived yet, and the project documents that rather than claiming otherwise.

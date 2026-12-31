@@ -22,7 +22,7 @@ The site SHALL have exactly two looks, `day` (today's site, unchanged) and `nigh
 - **THEN** they are `day` and `rgb(238, 234, 227)`, and `night` and `rgb(29, 27, 25)`
 
 ### Requirement: A flip is remembered
-When the visitor flips the toggle, the look it lands on SHALL be stored as `localStorage.look`, value `day` or `night`, and SHALL be in force on every page of the site and on every later visit until the visitor flips again. Every flip stores, also one that lands on the look the device asks for. A drag that is let go before the middle and falls back is not a flip and stores nothing. Nothing else writes the key: following the device, another tab's change and loading a page never store. Any other stored value, a missing key, or storage that throws (private modes) SHALL count as no choice, and the page SHALL still work. The old site's leftover key `localStorage.theme` SHALL be ignored and left untouched.
+When the visitor flips the toggle, or asks the homepage's terminal for `theme dark` or `theme light`, the look it lands on SHALL be stored as `localStorage.look`, value `day` or `night`, and SHALL be in force on every page of the site and on every later visit until the visitor flips again. Every flip stores, also one that lands on the look the device asks for. A drag that is let go before the middle and falls back is not a flip and stores nothing. Nothing else writes the key: following the device, another tab's change and loading a page never store. Any other stored value, a missing key, or storage that throws (private modes) SHALL count as no choice, and the page SHALL still work. The old site's leftover key `localStorage.theme` SHALL be ignored and left untouched.
 
 #### Scenario: The stored value after a flip
 - **GIVEN** `/` loaded at 1440x900 on a light device with empty storage, scrolled to the footer, the toggle ready (`window.__toggle.ready`)
@@ -81,7 +81,7 @@ While no choice is stored, a change of the device setting with the page open SHA
 - **THEN** `data-look` stays `day`
 
 ### Requirement: Other open tabs follow
-When the stored choice changes in another tab of the site (a `storage` event for the key `look`, or for the whole store being cleared), every open page SHALL take the look the rule now gives, without storing anything itself and without playing the toggle: its toggle SHALL stand at rest in the new look. A page brought back by the browser's back or forward button from its kept copy (`pageshow` with `persisted`) SHALL apply the rule again when it is shown, the same way. Every change of look SHALL say where it came from (`lookchange`'s `detail.source`: `switch`, `device`, `storage`, `restore` or `test`), so the toggle goes to rest for every source but its own.
+When the stored choice changes in another tab of the site (a `storage` event for the key `look`, or for the whole store being cleared), every open page SHALL take the look the rule now gives, without storing anything itself and without playing the toggle: its toggle SHALL stand at rest in the new look. A page brought back by the browser's back or forward button from its kept copy (`pageshow` with `persisted`) SHALL apply the rule again when it is shown, the same way. Every change of look SHALL say where it came from (`lookchange`'s `detail.source`: `switch`, `terminal`, `device`, `storage`, `restore` or `test`), so the toggle goes to rest for every source but its own.
 
 #### Scenario: Two tabs
 - **GIVEN** `/` and `/blog` open in two pages of one browser context, light device, empty storage
@@ -482,4 +482,22 @@ and the README's feature list SHALL hold this entry:
 - **GIVEN** `design-brief.md` and `README.md` in a unit test
 - **WHEN** they are read
 - **THEN** the brief's last section is headed "Evidence manifest", names the six pictures above and the excluded looks B and C, and holds none of "Neon Dashboard", "gold", "purple"; the README's stack table names both looks and its test section still gives the commands that run the suite
+
+### Requirement: The terminal's theme command is a second switch
+In the homepage's terminal, `theme` SHALL say which look is on and name the command for the other one; `theme dark` and `theme light` SHALL turn the page through `setChoice` (stored) and `setLook` with source `terminal`, so the footer's switch, its toggle (at rest) and other open tabs follow. Any other argument SHALL answer as plain `theme` and change and store nothing.
+
+#### Scenario: Asking
+- **GIVEN** the homepage by day with empty storage and the terminal ready
+- **WHEN** `theme` and `theme toggle` are run
+- **THEN** both answer "The site is in light mode. Try: theme dark", and nothing is stored
+
+#### Scenario: Switching
+- **GIVEN** the homepage by day and `/blog` open in a second tab
+- **WHEN** `theme dark` and then `theme light` are run
+- **THEN** they answer "Dark mode it is." and "Light mode it is."; after each, `data-look`, `localStorage.look` and the switch's `aria-checked` show that look in both tabs
+
+#### Scenario: The toggle already drawn
+- **GIVEN** the homepage by day with the footer's toggle ready
+- **WHEN** `theme dark` is run
+- **THEN** the toggle stands at rest in night
 

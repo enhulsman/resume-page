@@ -7,6 +7,8 @@ import { ShellEnv } from './shell-env';
 import { parseLine } from './shell-parser';
 import type { ParsedCommand } from './shell-parser';
 import { pageSpeed } from './glass/speed.js';
+import { getLook, setChoice, setLook } from './day-night/look.js';
+import { themeCommand } from './theme-command';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -63,6 +65,8 @@ export interface TerminalData {
   prompt: string;
   /** The hidden input's accessible name (homeSections.terminalInput). */
   inputLabel?: string;
+  /** The Astro version the site is built with, as major.minor. */
+  astro: string;
   site: TerminalSite;
   projects: TerminalProject[];
   experience: TerminalExperience[];
@@ -914,7 +918,7 @@ export class InteractiveTerminal {
     this.commands.set('uname', {
       description: 'Print system information',
       handler: (args) => {
-        if (args.includes('-a')) return 'hulsman.dev 6.0-portfolio aarch64 Astro/5.16';
+        if (args.includes('-a')) return `hulsman.dev 6.0-portfolio aarch64 Astro/${this.data.astro}`;
         return 'hulsman.dev';
       },
     });
@@ -1252,11 +1256,17 @@ export class InteractiveTerminal {
       },
     });
 
-    // The site has one theme since the dark theme left (openspec stone-glass-homepage); the
-    // command stays and says so, whatever it is asked.
+    // The footer switch's own path (day-night/look.js): stored, so the other tabs follow.
     this.commands.set('theme', {
-      description: 'Show the theme (there is one)',
-      handler: () => 'There is one theme: light.',
+      description: 'Show or switch light and dark mode',
+      handler: (args) => {
+        const { text, look } = themeCommand(args, getLook());
+        if (look) {
+          setChoice(look, { store: true });
+          setLook(look, { source: 'terminal' });
+        }
+        return text;
+      },
     });
   }
 
@@ -1317,8 +1327,8 @@ export class InteractiveTerminal {
     const divs = [
       `<div><span class="terminal-accent">${esc(p.title)}</span></div>`,
       `<div>${esc(p.description)}</div>`,
-      `<div>Tech: ${esc(p.tech.join(', '))}</div>`,
     ];
+    if (p.tech.length) divs.push(`<div>Tech: ${esc(p.tech.join(', '))}</div>`);
     if (p.github) divs.push(`<div>GitHub: ${esc(p.github)}</div>`);
     if (p.link) divs.push(`<div>Link: ${esc(p.link)}</div>`);
     return { html: divs.join('') };
@@ -1356,7 +1366,8 @@ export class InteractiveTerminal {
   }
 
   private projectText(p: TerminalProject): string {
-    const lines = [p.title, p.description, `Tech: ${p.tech.join(', ')}`];
+    const lines = [p.title, p.description];
+    if (p.tech.length) lines.push(`Tech: ${p.tech.join(', ')}`);
     if (p.github) lines.push(`GitHub: ${p.github}`);
     if (p.link) lines.push(`Link: ${p.link}`);
     return lines.join('\n');

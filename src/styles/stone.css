@@ -432,6 +432,10 @@ html.look-sliding [data-day-night] { view-transition-name: day-night; }
    (hanging heads, red markers, mono code), which the posts still use until they move here. */
 .art .prose { display: block; max-width: 42rem; font-size: 17px; line-height: 1.62; color: var(--stone-ink-2); }
 .art .prose > * { max-width: none; }
+/* a page with only its facts, no prose yet (Vaste Grond): shorter than the screen, so its footer goes
+   to the bottom and the toggle's glow is not cut off in the middle of the page */
+body:has(.art .prose):not(:has(.art .prose > *)) { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; }
+body:has(.art .prose):not(:has(.art .prose > *)) > main { flex: 1 0 auto; }
 .art .prose > :first-child { margin-top: 0; }
 .art .prose p, .art .prose li { color: var(--stone-ink-2); }
 .art .prose p { margin: 0 0 1.05em; text-wrap: pretty; }

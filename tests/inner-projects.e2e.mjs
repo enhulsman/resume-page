@@ -111,7 +111,7 @@ test('Every project once, in its group: each card links to its project page; ANN
   })));
   assert.deepEqual(shown.map((g) => g.label), ['Running', 'Paused', 'Done']);
   assert.deepEqual(shown.map((g) => g.items.map((i) => i.title)), [
-    ['Henk, homelab agent', 'Finance Bot', 'Homelab infrastructure', 'herdr-android', 'This site'],
+    ['Henk, homelab agent', 'Finance Bot', 'Homelab infrastructure', 'kudde', 'Vaste Grond', 'This site'],
     ['bible-tui', 'Encrypted Chat TUI'],
     ['pytaiga-mcp', 'Claude Sandbox'],
   ]);
@@ -228,7 +228,7 @@ test('A card\'s contents: Henk\'s link holds its title, "02", status, text and t
   assert.equal(h.idx, '02');
   assert.equal(h.status, henk.status);
   assert.equal(h.intro, henk.text);
-  assert.deepEqual(h.nums, [['4', henk.dims[0].label], ['3,660', henk.dims[1].label]]);
+  assert.deepEqual(h.nums, [['4', henk.dims[0].label], ['5,573', henk.dims[1].label]]);
   assert.ok(h.canvases.length >= 1 && h.canvases.every(Boolean), 'every canvas is hidden from readers');
   const site_ = register.find((r) => r.href === '/projects/ResumePage');
   const s = await read_('/projects/ResumePage');

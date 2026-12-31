@@ -185,20 +185,20 @@ test('No window, same column: Encrypted Chat TUI\'s aside holds no glass and ope
   assert.match(p.asideFirst, /\bart-stick\b/);
 });
 
-test('The window per page: each project page holds its window in the aside; Encrypted Chat TUI and This site none', async () => {
+test('The window per page: each project page holds its window in the aside; Encrypted Chat TUI, Vaste Grond and This site none', async () => {
   const s = await survey();
   for (const [route, id, title] of [
     ['/projects/Henk', 'henk', projectWindows.henk.title], ['/projects/ClaudeSandbox', 'sandbox', projectWindows.sandbox.title],
     ['/projects/BibleTui', 'bible', projectWindows.bible.title], ['/projects/HomelabInfrastructure', 'homelab', 'ezra@workstation: ~'],
     ['/projects/FinanceBot', 'finance', 'Discord · #finance'], ['/projects/PytaigaMcp', 'pytaiga', 'pytaiga-mcp'],
-    ['/projects/AnnaAssistant', 'anna', annaCalls.window], ['/projects/HerdrAndroid', 'herdr', 'Agents'],
+    ['/projects/AnnaAssistant', 'anna', annaCalls.window], ['/projects/Kudde', 'herdr', 'Agents'],
   ]) {
     assert.equal(windowOf(route), id, `innerGlass names ${id} for ${route}`);
     assert.deepEqual(s[route].windowTitles, [title], route);
     assert.match(s[route].asideFirst, /\bart-window\b/, `${route}: the window opens the aside`);
   }
   assert.equal(s['/projects/PytaigaMcp'].paneDrawings, 1, 'pytaiga-mcp\'s pane holds a .dwg drawing');
-  for (const route of ['/projects/EncryptedChatTUI', '/projects/ResumePage']) {
+  for (const route of ['/projects/EncryptedChatTUI', '/projects/VasteGrond', '/projects/ResumePage']) {
     assert.deepEqual(innerGlass[route], [], route);
     assert.equal(s[route].glassInAside, 0, route);
   }
@@ -290,7 +290,7 @@ test('Henk\'s head: "02" in his card\'s hue, the title as the h1, then the hook'
 test('Henk\'s numbers: his four stats, value and label, in order; no prose dl.dims', async () => {
   const p = (await survey())['/projects/Henk'];
   assert.deepEqual(p.numbers.map((n) => [n.value, n.label]), [
-    ['3,660', 'tests, SDK mocked out'],
+    ['5,573', 'tests, SDK mocked out'],
     ['1', 'owner; everyone else is dropped'],
     ['4', 'egress ports, zero inbound'],
     ['exactly once', 'event replay across restarts'],
@@ -704,12 +704,13 @@ test('Drawings in panes: "View larger" under the pane exactly while its drawing 
 test('The approved texts and no drawing sheet left: This site\'s lead, its five sections in the approved words, the description; no sheet words, no Claude', async () => {
   const HOOK = 'A static-first portfolio at hulsman.dev, built with Astro: plain stone, glass only where something sits behind it, and a fully interactive terminal on the homepage.';
   const IDEA = 'Most résumé sites look like résumé sites: a photo, a headline, a grid of skills. I wanted this one to stray from that and still hold everything a résumé should. The page is stone: warm grey, heavy type, nothing decorative. Glass only appears where something is really behind it: ANNA\'s conversation in Teams, Henk\'s chat in Signal, the homelab\'s own health check. Each project shows its own output instead of a screenshot, with a few soft lights far behind the glass. It started as a set of technical drawings; that version lives on in the git history.';
-  const BUILT = 'A site like this only works if it\'s exact, so it\'s tested like something in production. Over a hundred browser tests check what a visitor would notice: that nothing scrolls sideways on a phone, that every window stays readable at every width, that the motion stops when your system asks for less of it.';
-  const STACK = 'Astro over Next or Remix because this site has no client-side app state: pages are static HTML with small scripts where interactivity demands it. The glass is one small WebGL shader, about 700 lines with its pane logic, that draws the ribbed and frosted panes and the soft lights behind them; with reduced motion, or on a device too slow for it, every pane holds still. The windows themselves are plain HTML, so the site ships no animation library and no CSS framework (about [N] KB of JavaScript in total). The contact form runs server-side on Cloudflare Workers with the Resend API: no separate backend, no CORS proxy, just an edge function co-deployed with the static assets.';
+  const BUILT = 'A site like this only works if it\'s exact, so it\'s tested like something in production. Hundreds of browser tests check what a visitor would notice: that nothing scrolls sideways on a phone, that every window stays readable at every width, that the motion stops when your system asks for less of it.';
+  const STACK = 'Astro over Next or Remix because this site has no client-side app state: pages are static HTML with small scripts where interactivity demands it. The glass is a small WebGL renderer, about 900 lines with its pane logic, that draws the ribbed and frosted panes and the soft lights behind them; with reduced motion, or on a device too slow for it, every pane holds still. The windows themselves are plain HTML, so the site ships no animation library and no CSS framework (about [N] KB of JavaScript in total, before compression). The contact form runs server-side on Cloudflare Workers with the Resend API: no separate backend, no CORS proxy, just an edge function co-deployed with the static assets.';
   const TERMINAL = 'In the homepage\'s About section, beside my notes, a terminal in a frosted window types out a short session as it scrolls into view. After the animation finishes, the blinking cursor is real, and you can type into it. It implements 42 commands in vanilla TypeScript: filesystem navigation over a virtual filesystem (ls, cd, cat resume), unix staples (grep, head, tail, wc, sort, env), fun stuff (cowsay, sl, matrix, neofetch), and routing commands that actually navigate the site. Pipes work end-to-end (cat resume | grep TypeScript | wc -l), alongside tab completion, command history, and aliases. Mobile input uses a transparent overlay with touch gesture detection to separate taps from scrolls. Reliably opening the software keyboard across Android and iOS was the hardest part of the build.';
   const MISSED = [
     'Each link in the top bar glows in its own light when you point at it: the same four lights that sit behind the glass cards at the top of the homepage, one per page.',
-    'In the terminal, ask for a dark mode with theme. There is one theme: light.',
+    'The switch in the footer turns the whole site to night, and every light behind the glass has a night version of its own. theme dark in the terminal does the same.',
+    'Open a project from its card and the card grows into the page. Go back and it shrinks into its place again.',
   ];
   const DESCRIPTION = 'Astro portfolio in stone and glass: each project shows its own output behind frosted glass, with a 42-command interactive terminal';
   const page = await at('/projects/ResumePage');
@@ -727,12 +728,12 @@ test('The approved texts and no drawing sheet left: This site\'s lead, its five 
       sections,
       prose: prose.textContent,
       facts: document.querySelector('.art-facts')?.textContent ?? '',
-      themeCode: [...prose.querySelectorAll('p code')].some((c) => c.textContent === 'theme'),
+      themeCode: [...prose.querySelectorAll('p code')].some((c) => c.textContent === 'theme dark'),
     };
   });
   assert.equal(t.lead.replace(/[\u2018\u2019]/g, "'"), HOOK, 'the lead is the approved hook');
   assert.equal(t.meta, DESCRIPTION);
-  assert.deepEqual(t.heads, ['The Idea', 'Built Like It Matters', 'Stack Choices', 'The Terminal', 'Two Things You Might Have Missed']);
+  assert.deepEqual(t.heads, ['The Idea', 'Built Like It Matters', 'Stack Choices', 'The Terminal', 'Three Things You Might Have Missed']);
   // the build sets typographic apostrophes; the approved texts are typed with straight ones
   const plain = (x) => norm(x).replace(/[\u2018\u2019]/g, "'");
   const s = Object.fromEntries(Object.entries(t.sections).map(([k, v]) => [k, v.map(plain)]));
@@ -742,8 +743,8 @@ test('The approved texts and no drawing sheet left: This site\'s lead, its five 
   assert.match(s['Stack Choices'][0], /about \d+ KB of JavaScript/, 'a measured number in place of [N]');
   assert.equal(s['Stack Choices'][0].replace(/about \d+ KB of JavaScript/, 'about [N] KB of JavaScript'), STACK);
   assert.deepEqual(s['The Terminal'], [TERMINAL]);
-  assert.deepEqual(s['Two Things You Might Have Missed'], MISSED);
-  assert.ok(t.themeCode, '`theme` set as code');
+  assert.deepEqual(s['Three Things You Might Have Missed'], MISSED);
+  assert.ok(t.themeCode, '`theme dark` set as code');
   // No drawing sheet left: description, the Stack fact and the prose without the git-history line
   const SHEET = /\b(drawn|drawing|drawings|sheet|sheets|title block|revision table|schedule|perspective|Canvas 2D)\b/i;
   const rest = norm(t.prose).replace('It started as a set of technical drawings; that version lives on in the git history.', '');
