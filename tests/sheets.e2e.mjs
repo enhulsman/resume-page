@@ -133,7 +133,7 @@ test('keyboard focus is visible on the inner pages', async () => {
 
 // rewritten for openspec stone-inner-pages 9.2 (decision 2026-11-10: I2e; the plate and the drawings
 // on /projects retire): ANNA's lead with her window and levels, then one card per project
-const CARDED = ['henk', 'finance', 'homelab', 'herdr', 'site', 'bible', 'chat', 'pytaiga', 'sandbox'];
+const CARDED = ['henk', 'finance', 'homelab', 'herdr', 'vastegrond', 'site', 'bible', 'chat', 'pytaiga', 'sandbox'];
 
 test('/projects leads with ANNA, then every project under its status as a ribbed card: running, paused, done', async () => {
   const { context, page } = await open('/projects');
@@ -148,12 +148,12 @@ test('/projects leads with ANNA, then every project under its status as a ribbed
   const hrefs = await page.locator('.pc').evaluateAll(cs => cs.map(c => c.getAttribute('href')));
   assert.deepEqual(hrefs.map(h => h.replace('/projects/', '')).sort(), PROJECTS.filter(p => p !== 'AnnaAssistant').sort());
   // a detailed project carries its two strongest dimensions, not a row of three; a register entry none
-  for (const id of ['henk', 'finance', 'homelab', 'herdr', 'bible', 'pytaiga', 'sandbox']) assert.equal(await page.locator(`.pc[data-project="${id}"] .pc-nums > div`).count(), 2, `${id} dims`);
+  for (const id of ['henk', 'finance', 'homelab', 'herdr', 'vastegrond', 'bible', 'pytaiga', 'sandbox']) assert.equal(await page.locator(`.pc[data-project="${id}"] .pc-nums > div`).count(), 2, `${id} dims`);
   for (const id of ['site', 'chat']) assert.equal(await page.locator(`.pc[data-project="${id}"] .pc-nums`).count(), 0, `${id} dims`);
   // grouped by status, so a lighter treatment reads as paused, not as less
   assert.deepEqual(await page.locator('.pi-group > h2').allInnerTexts(), ['Running', 'Paused', 'Done']);
   const groupOf = async id => page.locator(`.pc[data-project="${id}"]`).evaluate(el => el.closest('.pi-group')?.querySelector('h2')?.textContent);
-  for (const [id, g] of [['henk', 'Running'], ['finance', 'Running'], ['homelab', 'Running'], ['herdr', 'Running'], ['site', 'Running'],
+  for (const [id, g] of [['henk', 'Running'], ['finance', 'Running'], ['homelab', 'Running'], ['herdr', 'Running'], ['vastegrond', 'Running'], ['site', 'Running'],
     ['bible', 'Paused'], ['chat', 'Paused'], ['pytaiga', 'Done'], ['sandbox', 'Done']]) {
     assert.equal(await groupOf(id), g, `${id} is ${g}`);
   }
@@ -542,10 +542,11 @@ test('on a phone the post drawing fits the screen whole', async () => {
 // rewritten): the approved section headings, ANNA's room and its two jokes gone with it.
 test('the site\'s own case study says what it is, how it is checked and built, and two things worth pointing at', async () => {
   const { context, page } = await open('/projects/ResumePage');
-  assert.deepEqual(await page.locator('.prose > h2').allInnerTexts(), ['The Idea', 'Built Like It Matters', 'Stack Choices', 'The Terminal', 'Two Things You Might Have Missed']);
+  assert.deepEqual(await page.locator('.prose > h2').allInnerTexts(), ['The Idea', 'Built Like It Matters', 'Stack Choices', 'The Terminal', 'Three Things You Might Have Missed']);
   const text = await page.locator('.prose').innerText();
   assert.doesNotMatch(text, /2,00|Dom tower/, 'the room\'s jokes left with the room');
-  assert.match(text, /There is one theme: light\./);
+  assert.match(text, /theme dark in the terminal does the same\./);
+  assert.doesNotMatch(text, /There is one theme/, 'the site has two looks');
   assert.doesNotMatch(text, /Claude|prompt/i, 'the page leaves Claude out');
   await context.close();
 });

@@ -13,7 +13,7 @@ export interface LayerTune {
   lean?: number;
   /** A shape (scripts/glass/shapes.js) fitted to this share of its pane, at the bottom. */
   foot?: number;
-  set?: { color?: RGB; color2?: RGB; g0?: number; g1?: number; sigma?: number; opacity?: number; h?: number };
+  set?: { color?: RGB; color2?: RGB; g0?: number; g1?: number; sx?: number; sigma?: number; opacity?: number; h?: number };
 }
 
 export interface GlassCard {
@@ -221,7 +221,7 @@ export const terminalReflection: { blur: number; opacity: number; panes: Reflect
 // for its windows' glows and /blog's hover lights, and a ribbed light (`card`) for its card on
 // /projects. The hero's three projects keep their card's light; bible-tui (amber), pytaiga-mcp (teal),
 // Encrypted Chat TUI (violet) and This site (warm, ANNA's flame without its tongue) are tuned as in
-// the inner-page sketches; herdr-android's muted orchid came later (2026-11-13), without a sketch; Finance Bot has a light of its own (Ezra's fix), a jade green, no longer the
+// the inner-page sketches; kudde's muted orchid came later (2026-11-13), without a sketch; Finance Bot has a light of its own (Ezra's fix), a jade green, no longer the
 // benched mist: its deep colour at least 30 degrees of hue from every other project's and the mist's.
 export type ProjectLightId = DetailListing['id'] | CardListing['id'];
 export interface ProjectLight { near: RGB; deep: RGB; card: GlassCard }
@@ -243,6 +243,11 @@ const ownLight = (id: ProjectLightId, light: number, base: GlassCard['base'], wa
 // ground 23 plus up to 15 per channel in the order of the day wash, softened; the wash the day's less
 // about 90 a channel). A night tune only where the lamp or contrast tests fail (task 5.4).
 
+const VASTE_TUNE: Tune = [
+  { scale: 1.5, dy: -3, dist: 0.45, set: { color: [246, 226, 150], color2: [206, 176, 76], g0: 115, g1: 255, sigma: 0.05 } },
+  { ground: 150, dy: -55, set: { sx: 900, color: [160, 146, 84], color2: [222, 216, 192], g0: 222, g1: 292, sigma: 0.018 } },
+  { set: { opacity: 0 } },
+];
 export const projectLights: Record<ProjectLightId, ProjectLight> = {
   henk: { near: [128, 170, 226], deep: [48, 92, 172], card: heroCard('henk') },
   // the lamps, and the dusk around them
@@ -286,6 +291,9 @@ export const projectLights: Record<ProjectLightId, ProjectLight> = {
   ], { base: [36, 26, 39], wash: { color: [110, 80, 116], opacity: 0.2 }, tune: [
     { scale: 0.95, set: { color: [170, 120, 180], color2: [100, 60, 110], g0: 130, g1: 260, sigma: 0.1 } },
   ] }) },
+  // wheat: the study's dusk, a pale sun low over firm ground (the name's own words)
+  vastegrond: { near: [232, 212, 144], deep: [146, 130, 52], card: ownLight('vastegrond', 3, tint([2, 1, -6]), [206, 190, 122], 0.5, VASTE_TUNE,
+    { base: [37, 34, 23], wash: { color: [116, 100, 40], opacity: 0.2 }, tune: retune(VASTE_TUNE, { 0: { color: [240, 218, 140], color2: [196, 164, 66] }, 1: { color: [98, 88, 46], color2: [44, 40, 25] } }) }) },
   // warm: the bar's hover light, ANNA's flame without its tongue
   site: { near: [242, 168, 112], deep: [214, 58, 34], card: ownLight('site', 0, tint([4, -1, -5]), [236, 150, 96], 0.5, [
     { scale: 1.9, dy: 10, set: { color: [242, 168, 112], sigma: 1.0, opacity: 0.75 } },
@@ -342,6 +350,7 @@ export const phoneBand = (id: string): PhoneBand => ({ ...BAND, ...(phoneBands[i
  */
 const NIGHT_DROP = 60;
 const nightPlaces: Partial<Record<ProjectLightId, Partial<Pick<PhoneBand, 'dx' | 'dy' | 'k'>>>> = {
+  vastegrond: { dy: 98 },
   finance: { dy: 60 },
 };
 type Tune = NonNullable<GlassCard['tune']>;
@@ -398,7 +407,8 @@ export const innerGlass: Record<string, InnerMoment[]> = {
   '/projects/FinanceBot': ['finance'],
   '/projects/PytaigaMcp': ['pytaiga', 'diagram'],
   '/projects/EncryptedChatTUI': [],
-  '/projects/HerdrAndroid': ['herdr'],
+  '/projects/Kudde': ['herdr'],
+  '/projects/VasteGrond': [],
   '/projects/ResumePage': [],
   '/blog': [],
   '/blog/henk-watchdog': ['henk', 'code'],
@@ -407,6 +417,7 @@ export const innerGlass: Record<string, InnerMoment[]> = {
   '/blog/spec-factory': [],
   '/blog/successor-scoreboard': [],
   '/blog/herdr-android': [],
+  '/blog/vaste-grond': [],
   '/resume': [],
   '/contact': ['compose'],
 };

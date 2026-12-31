@@ -8,8 +8,10 @@
 // motion switched on while the light runs: tests/glass-terminal.live.e2e.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { useBrowser, SWIFTSHADER } from './lib/browser.mjs';
 import { homeSections } from '../src/config/home.ts';
+import { majorMinor } from '../src/lib/version.ts';
 import { glassCards, terminalReflection } from '../src/config/glass.ts';
 
 const BASE = process.env.BASE || 'http://localhost:4321';
@@ -174,21 +176,53 @@ test('the terminal still runs: it types its intro, then ls lists the project dir
   assert.deepEqual(errors, []);
 });
 
-test('theme answers plainly that there is one theme, and changes nothing', async () => {
+test('theme says which look is on; theme dark and light turn the page, store the choice and move the footer switch and other tabs', async () => {
   const { context, page, errors } = await open('?t=2.4&speed=10');
+  const tab = await context.newPage();
+  await tab.goto(`${BASE}/blog`, { waitUntil: 'load' });
   await intoView(page);
   await ready(page);
-  for (const cmd of ['theme', 'theme dark', 'theme toggle']) {
-    const out = await run(page, cmd);
-    assert.equal(out.length, 1, `${cmd}: ${JSON.stringify(out)}`);
-    assert.match(out[0], /one theme/i, cmd);
-    assert.doesNotMatch(out[0], /switched|unknown/i, cmd);
+  const state = (p) => p.evaluate(() => ({
+    look: document.documentElement.getAttribute('data-look'), stored: localStorage.getItem('look'),
+    checked: document.querySelector('[data-day-night] [role="switch"]').getAttribute('aria-checked'),
+  }));
+  const DAY = 'The site is in light mode. Try: theme dark', NIGHT = 'The site is in dark mode. Try: theme light';
+  assert.deepEqual(await run(page, 'theme'), [DAY]);
+  assert.deepEqual(await run(page, 'theme toggle'), [DAY], 'an unknown word answers as plain theme');
+  assert.deepEqual(await state(page), { look: 'day', stored: null, checked: 'false' }, 'asking changes and stores nothing');
+  for (const [cmd, answer, plain, look] of [['theme dark', 'Dark mode it is.', NIGHT, 'night'], ['theme light', 'Light mode it is.', DAY, 'day']]) {
+    assert.deepEqual(await run(page, cmd), [answer]);
+    const want = { look, stored: look, checked: String(look === 'night') };
+    assert.deepEqual(await state(page), want, cmd);
+    await tab.waitForFunction((l) => document.documentElement.getAttribute('data-look') === l, look);
+    assert.deepEqual(await state(tab), want, `${cmd}, the other tab`);
+    assert.deepEqual(await run(page, 'theme'), [plain]);
   }
-  const after_ = await page.evaluate(() => ({ attr: document.documentElement.getAttribute('data-theme'), err: document.querySelectorAll('.term-body .terminal-error').length }));
   await context.close();
-  assert.equal(after_.attr, null, 'nothing sets a theme on the page');
-  assert.equal(after_.err, 0);
   assert.deepEqual(errors, []);
+});
+
+test('theme dark with the footer\'s toggle already drawn: the toggle stands at rest in the new look', async () => {
+  const { context, page, errors } = await open('?t=2.4&speed=10');
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await page.waitForFunction(() => window.__toggle?.ready === true);
+  await intoView(page);
+  await ready(page);
+  await run(page, 'theme dark');
+  const s = await page.evaluate(() => { const { mode, theme } = window.__toggle.state(); return { mode, theme }; });
+  assert.deepEqual(s, { mode: 'rest', theme: 'night' });
+  await context.close();
+  assert.deepEqual(errors, []);
+});
+
+test('uname -a gives the Astro version the site is built with', async () => {
+  const { context, page } = await open('?t=2.4&speed=10');
+  await intoView(page);
+  await ready(page);
+  const out = await run(page, 'uname -a');
+  await context.close();
+  const { devDependencies } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.deepEqual(out, [`hulsman.dev 6.0-portfolio aarch64 Astro/${majorMinor(devDependencies.astro)}`]);
 });
 
 test('reduced motion from the start: the whole intro at once, an input line, a caret that does not blink', async () => {

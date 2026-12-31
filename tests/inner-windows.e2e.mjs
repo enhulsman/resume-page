@@ -26,7 +26,7 @@ const HOMELAB = '/projects/HomelabInfrastructure';
 const FINANCE = '/projects/FinanceBot';
 const PYTAIGA = '/projects/PytaigaMcp';
 const ANNA = '/projects/AnnaAssistant';
-const HERDR = '/projects/HerdrAndroid';
+const HERDR = '/projects/Kudde';
 
 const TL = timeline({ lines: annaCalls.work.lines, reply: annaDemo.reply });
 const END = TL.done;
@@ -309,12 +309,12 @@ test('Finance Bot on a phone: an indented line that wraps keeps its indent; no s
   assert.ok(await sideways(page) <= 0, 'no sideways scroll');
 });
 
-// ---------- herdr-android: the agent list on a phone ----------
+// ---------- kudde: the agent list on a phone ----------
 
 const HD = `.art-window[data-glass-moment="herdr"]`;
 const HD_PLAY = `${HD} [data-play]`;
 
-test('herdr-android: a phone of frosted glass with the agent list, verbatim from config, in its own light; every line at once with reduced motion', async () => {
+test('kudde: a phone of frosted glass with the agent list, verbatim from config, in its own light; every line at once with reduced motion', async () => {
   const page = await at(HERDR);
   const w = await page.evaluate((HD) => {
     const win = document.querySelector(HD);
@@ -374,10 +374,10 @@ test('herdr-android: a phone of frosted glass with the agent list, verbatim from
 
   const c = await windowContrast(page, 'herdr', ['.glass-title', '.pw-text', '.pw-quiet', '.pw-strong']);
   for (const sel of ['.glass-title', '.pw-text', '.pw-quiet', '.pw-strong']) assert.ok(c.some((x) => x.sel === sel), `${sel} measured`);
-  for (const x of c) assert.ok(x.ratio >= 4.5, `herdr-android ${x.sel} at ${x.ratio}:1 (${x.color})`);
+  for (const x of c) assert.ok(x.ratio >= 4.5, `kudde ${x.sel} at ${x.ratio}:1 (${x.color})`);
 });
 
-test('herdr-android on a phone: the window within 0..390 px, no title cut, no sideways scroll', async () => {
+test('kudde on a phone: the window within 0..390 px, no title cut, no sideways scroll', async () => {
   const page = await at(HERDR, { width: 390, height: 844 });
   const b = await box(page, `${HD} [data-glass="frosted"]`);
   assert.ok(b.left >= 0 && b.right <= 390, `${b.left}..${b.right}`);

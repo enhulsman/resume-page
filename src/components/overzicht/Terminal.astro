@@ -6,6 +6,8 @@ import site from "../../config/site";
 import { homeSections } from "../../config/home";
 import { experience, education, certifications, skillCategories } from "../../config/resume";
 import { terminal as projects } from "../../lib/project-pages";
+import { majorMinor } from "../../lib/version";
+import pkg from "../../../package.json";
 
 // Terminal config
 const user = 'ezra';
@@ -50,6 +52,7 @@ const terminalLines: { type: 'cmd' | 'out' | 'blank'; text: string }[] = [
 const terminalData = {
   prompt,
   inputLabel: homeSections.terminalInput,
+  astro: majorMinor(pkg.devDependencies.astro),
   site: {
     name: site.name,
     role: site.role,

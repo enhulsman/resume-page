@@ -98,7 +98,7 @@ export class VirtualFS {
       ['hostname', { type: 'file', content: 'hulsman' }],
       ['motd', { type: 'file', content: `${empMsg}\n\nContact: ${s.social.email}\nGitHub:  ${s.social.GitHub.replace('https://', '')}` }],
       ['passwd', { type: 'file', content: 'ezra:x:1000:1000:EZ Tech Support:/home/ezra:/bin/zsh' }],
-      ['os-release', { type: 'file', content: 'PRETTY_NAME="hulsman.dev 6.0-portfolio"\nID=hulsman\nVERSION_ID=6.0\nHOME_URL="https://hulsman.dev"\nBUILT_WITH="Astro, TypeScript, Tailwind, GSAP"\nMAINTAINER="ezra"' }],
+      ['os-release', { type: 'file', content: 'PRETTY_NAME="hulsman.dev 6.0-portfolio"\nID=hulsman\nVERSION_ID=6.0\nHOME_URL="https://hulsman.dev"\nBUILT_WITH="Astro, TypeScript, WebGL"\nMAINTAINER="ezra"' }],
       ['environment', { type: 'file', content: 'EDITOR=nvim\nVISUAL=code\nSHELL=/bin/zsh\nLANG=en_NL.UTF-8\nTZ=Europe/Amsterdam\nFUEL=water\nBACKUP_FUEL=fanta' }],
     ]);
 
@@ -110,7 +110,7 @@ export class VirtualFS {
     const procDir: Map<string, FsNode> = new Map([
       ['height', { type: 'file', content: '2.00m — good overview of server racks' }],
       ['uptime', { type: 'file', content: `${uptimeSecs} 0` }],
-      ['version', { type: 'file', content: 'hulsman.dev 6.0-portfolio (ezra@hulsman) TypeScript 5.0 Astro 5.18' }],
+      ['version', { type: 'file', content: `hulsman.dev 6.0-portfolio (ezra@hulsman) TypeScript 5.0 Astro ${data.astro}` }],
       ['cpuinfo', { type: 'file', content: [
         'processor\t: 0',
         'model name\t: ENH Ryzen\u2122 9 2001X @ 2.00 GHz',

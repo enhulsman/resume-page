@@ -17,7 +17,7 @@ export const groups: { id: Group; label: string }[] = [
 
 export interface DetailListing {
   /** Also the key of its window, its light and, for pytaiga, its drawing in src/components/overzicht/drawings/. */
-  id: 'henk' | 'finance' | 'homelab' | 'herdr' | 'bible' | 'pytaiga' | 'sandbox';
+  id: 'henk' | 'finance' | 'homelab' | 'herdr' | 'vastegrond' | 'bible' | 'pytaiga' | 'sandbox';
   title: string;
   text: string;
   /** Strongest first: /projects shows the first two. */
@@ -115,7 +115,7 @@ export const details: DetailListing[] = [
     text: 'A security-first agent on the Claude Agent SDK that turns infrastructure alerts into Signal conversations. Its default-deny toolset refused a live prompt-injection payload, and it replays events exactly once across hard container kills.',
     dims: [
       { value: '4', label: 'egress ports, zero inbound' },
-      { value: '3,660', label: 'tests, SDK mocked out' },
+      { value: '5,573', label: 'tests, SDK mocked out' },
     ],
     what: 'Security-first homelab agent on the Claude Agent SDK, talking over Signal',
     group: 'running',
@@ -149,16 +149,29 @@ export const details: DetailListing[] = [
   },
   {
     id: 'herdr',
-    title: 'herdr-android',
-    text: 'An unofficial Android client for herdr, the tool I run my coding agents in. Every agent on every machine in one list, each terminal live as the desk draws it, and an alert through my own ntfy server when one needs me or has finished.',
+    title: 'kudde',
+    text: 'My coding agents, on my phone. Every agent on every machine in one list, each as a live terminal or a chat, and an alert through my own ntfy server when one needs me or has finished.',
     dims: [
       { value: '14 ms', label: 'for 95% of terminal frames' },
       { value: '0', label: 'Google services' },
       { value: '66 ms', label: 'to show an agent\'s last screen' },
     ],
-    what: 'An Android client for herdr with a live terminal, an agent list and alerts through my own ntfy server',
+    what: 'An Android app that shows my coding agents, with a live terminal, a chat and alerts through my own ntfy server',
     group: 'running',
-    href: '/projects/HerdrAndroid',
+    href: '/projects/Kudde',
+  },
+  {
+    id: 'vastegrond',
+    title: 'Vaste Grond',
+    text: 'A Dutch app for keeping up spiritual habits like Bible reading and prayer, alone or with your kring, the small group you meet with. The leader sees on how many days someone ticked something off, never which habit or what they wrote.',
+    dims: [
+      { value: '7', label: 'habits, each daily or weekly' },
+      { value: '365', label: 'verses, one a day' },
+      { value: '0', label: 'habits a leader can see' },
+    ],
+    what: 'A Dutch app for keeping up spiritual habits, alone or with your small group',
+    group: 'running',
+    href: '/projects/VasteGrond',
   },
   {
     id: 'bible',
@@ -366,7 +379,7 @@ export const projectWindows = {
     },
   },
   /**
-   * herdr-android's page (Ezra, 2026-11-14): the app's Agents screen, who needs me first, then done,
+   * kudde's page (Ezra, 2026-11-14): the app's Agents screen, who needs me first, then done,
    * then idle. Every session, space and machine name is invented; nothing is from a real session.
    */
   herdr: {

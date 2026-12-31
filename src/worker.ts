@@ -318,6 +318,11 @@ export default {
       return Response.redirect('https://henk.hulsman.dev/', 301);
     }
 
+    // herdr-android is called kudde now
+    if (/^\/projects\/HerdrAndroid\/?$/.test(url.pathname)) {
+      return Response.redirect(new URL('/projects/Kudde', url).href, 301);
+    }
+
     // Try to serve a static asset first
     let res = await env.ASSETS.fetch(request);
     if (res.status !== 404) return res;

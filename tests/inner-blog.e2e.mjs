@@ -254,9 +254,9 @@ test('A project without a card: bible-tui\'s block has no index, links to its pa
 
 test('herdr-android\'s post names its project: no index, its page linked, its what and status, the number 14 ms; no "Other writing"', async () => {
   const p = (await survey())[HERDR];
-  const herdr = details.find((d) => d.href === '/projects/HerdrAndroid');
+  const herdr = details.find((d) => d.href === '/projects/Kudde');
   assert.equal(p.project.index, null);
-  assert.deepEqual(p.project.links, [[herdr.title, '/projects/HerdrAndroid']]);
+  assert.deepEqual(p.project.links, [[herdr.title, '/projects/Kudde']]);
   assert.equal(p.project.what, herdr.what);
   assert.equal(p.project.status, herdr.status);
   assert.deepEqual(p.numbers, [['14 ms', 'for 95% of terminal frames']]);
@@ -270,9 +270,9 @@ test('On spec-factory: the block ends with "Other writing", the three newest oth
   assert.deepEqual({ tag: p.others.tag, ariaLabel: p.others.ariaLabel, name: p.others.name, visible: p.others.visible }, { tag: 'NAV', ariaLabel: null, name: 'Other writing', visible: true });
   assert.equal(pageWords.article.otherWriting, 'Other writing');
   assert.deepEqual(p.others.items, [
+    { title: 'Finding Solid Ground', href: '/blog/vaste-grond', date: '31 December 2026', iso: '2026-12-31' },
     { title: fmOf(HERDR).title, href: HERDR, date: '12 November 2026', iso: '2026-11-12' },
     { title: fmOf(WATCHDOG).title, href: WATCHDOG, date: '9 October 2026', iso: '2026-10-09' },
-    { title: fmOf(BIBLE).title, href: BIBLE, date: '16 September 2026', iso: '2026-09-16' },
   ]);
   // successor-scoreboard has neither a window nor a project, so it ends with the list too
   assert.equal(surveyed[SCORE].others?.items.length, 3, 'successor-scoreboard ends with it too');
@@ -465,7 +465,7 @@ test('/blog, every post, newest first: "Blog", its line, then each published pos
   assert.equal(r.h1, siteNav.links.find((l) => l.id === 'blog').label);
   assert.equal(r.line, pageWords.blog.line);
   assert.equal(r.line, 'Notes on infrastructure, tooling, and the occasional detour.');
-  assert.deepEqual(r.entries.map((e) => e.href), [HERDR, WATCHDOG, BIBLE, ONCE, SCORE, SPEC], 'six, newest first');
+  assert.deepEqual(r.entries.map((e) => e.href), ['/blog/vaste-grond', HERDR, WATCHDOG, BIBLE, ONCE, SCORE, SPEC], 'seven, newest first');
   const diary = diaryEntries(blogSources);
   assert.equal(diary.length, POSTS.length, 'no draft');
   r.entries.forEach((e, i) => {
@@ -505,11 +505,12 @@ test('/blog: the light soft, behind, silent and the text over it at 4.5:1, at 14
     for (const t of await textOverLight(p, ['main h1', 'main h1 + p'])) assert.ok(t.ratio >= 4.5, `${width} ${t.sel}: ${t.ratio}`);
     assert.ok(await sideways(p) <= 0, `${width}: no sideways scroll`);
   }
-  // on a phone (the page is at 390 now): each entry within 0..390, titles wrap
+  // on a phone (the page is at 390 now): each entry within 0..390, titles wrap. The drawn text is measured:
+  // scrollWidth leaves the negative letter-spacing out, so a line that fits can read as too wide
   const fit = await page.evaluate((LIST) => [...document.querySelectorAll(LIST)].map((li) => {
     const r = li.getBoundingClientRect(), h = li.querySelector('h2');
     const parts = [...li.querySelectorAll('*')].map((e) => e.getBoundingClientRect());
-    return { href: li.querySelector('a').getAttribute('href'), left: Math.min(r.left, ...parts.map((b) => b.left)), right: Math.max(r.right, ...parts.map((b) => b.right)), over: h.scrollWidth - h.clientWidth };
+    return { href: li.querySelector('a').getAttribute('href'), left: Math.min(r.left, ...parts.map((b) => b.left)), right: Math.max(r.right, ...parts.map((b) => b.right)), over: Math.max(...[...h.querySelector('a').getClientRects()].map((b) => b.right)) - h.getBoundingClientRect().right };
   }), LIST);
   assert.equal(fit.length, POSTS.length);
   for (const f of fit) {

@@ -5,7 +5,7 @@
 //   node --test tests/inner-pages.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { innerGlass, pageLights, projectLights, windowGlows, glassCards, benched, phoneBand } from '../src/config/glass.ts';
 import { projectWindows, annaLevels, details, register } from '../src/config/home.ts';
 import { pageWords } from '../src/config/pages.ts';
@@ -57,7 +57,8 @@ test('innerGlass lists each route\'s moments top to bottom, as the spec names th
     // the drawings in panes get "View larger" too (Ezra, 2026-11-10, chunk 11): the dialog is a moment
     '/projects/PytaigaMcp': ['pytaiga', 'diagram'],
     '/projects/EncryptedChatTUI': [],
-    '/projects/HerdrAndroid': ['herdr'],
+    '/projects/Kudde': ['herdr'],
+    '/projects/VasteGrond': [],
     '/projects/ResumePage': [],
     '/blog': [],
     '/resume': [],
@@ -67,6 +68,7 @@ test('innerGlass lists each route\'s moments top to bottom, as the spec names th
     '/blog/henk-exactly-once': ['post-drawing', 'diagram'],
     '/blog/bible-tui': ['bible'],
     '/blog/herdr-android': [],
+    '/blog/vaste-grond': [],
     '/contact': ['compose'],
   });
 });
@@ -92,7 +94,7 @@ test('Lights in config (page lights): projects, blog, resume, contact; each near
 
 test('Lights in config (projects): one per project except ANNA, the hero three their cards\', no two alike', () => {
   const ids = [...details.map((d) => d.id), ...register.map((r) => r.id)].sort();
-  assert.equal(ids.length, 9);
+  assert.equal(ids.length, 10);
   assert.deepEqual(Object.keys(projectLights).sort(), ids);
   for (const id of ['homelab', 'sandbox']) {
     assert.equal(projectLights[id].card, glassCards.find((c) => c.id === id), `${id}: its hero card`);
@@ -153,7 +155,7 @@ test('Its own light (config half): Finance Bot\'s window glows in its near and d
   for (const l of g.lights) assert.ok(!mistColours.includes(l.color.join()), `${l.color} is the mist's`);
 });
 
-test('herdr-android\'s window glows in its own light: windowGlows.herdr is its near and deep colours', () => {
+test('kudde\'s window glows in its own light: windowGlows.herdr is its near and deep colours', () => {
   assert.deepEqual(windowGlows.herdr.lights.map((l) => l.color), [projectLights.herdr.near, projectLights.herdr.deep]);
 });
 
@@ -211,7 +213,7 @@ test('Nothing private (config half): no address, secret or path in Homelab\'s wi
   assert.deepEqual([...new Set(hosts)].sort(), ['rp2', 'rp5', 'vps', 'workstation']);
 });
 
-// ---- herdr-android's window: the agent list on a phone ----
+// ---- kudde's window: the agent list on a phone ----
 
 test('The agent list (config half): projectWindows.herdr is the approved list, every name invented', () => {
   const h = projectWindows.herdr;
@@ -231,8 +233,68 @@ test('The agent list (config half): projectWindows.herdr is the approved list, e
   assert.doesNotMatch(JSON.stringify(h), /wsl|rp5|rp2|vps|raspberry|anna|anamata|henk|nightshift|herdr/i);
 });
 
-test('The post names its project: herdr-android\'s post links to its project page', () => {
-  assert.equal(readFrontmatter(read('src/pages/blog/herdr-android.mdx')).project, '/projects/HerdrAndroid');
+test('The post names its project: the herdr-android post keeps its name and links to kudde\'s page, with one note at the top', () => {
+  const src = read('src/pages/blog/herdr-android.mdx');
+  const fm = readFrontmatter(src);
+  assert.equal(fm.project, '/projects/Kudde');
+  assert.equal(fm.title, 'herdr, on my phone');
+  assert.ok(bodyOf(src).trimStart().startsWith('The app in this post is called [kudde](/projects/Kudde) now, and the reader view from the last part is in it.\n'));
+});
+
+// ---- the approved texts of 30 December 2026 ----
+
+test('kudde\'s page: its approved hook, numbers and links, its pictures on disk, no old name but the one in its story', () => {
+  const src = read('src/pages/projects/Kudde.mdx');
+  const fm = readFrontmatter(src);
+  assert.equal(fm.title, 'kudde');
+  assert.equal(fm.github, 'https://github.com/enhulsman/kudde');
+  assert.equal(fm.preview, 'https://kudde.dev');
+  assert.equal(fm.hook, 'An Android app for the coding agents on my own machines. It shows which agent needs me, opens it as a live terminal or a chat, and tells me when one has finished. The SSH key lives in the phone\'s secure hardware, and no Google service is involved.');
+  assert.deepEqual(statsOf(src), [
+    STAT('14 ms', 'for 95% of terminal frames'), STAT('66 ms', 'to show an agent\'s last screen'),
+    STAT('0', 'Google services'), STAT('19 days', 'from the spec to 1.0'),
+  ]);
+  const body = bodyOf(src);
+  assert.match(body, /`kudde-push`/);
+  assert.doesNotMatch(body, /herdr-push/);
+  assert.equal((body.match(/herdr-android/g) ?? []).length, 2, '"started out as herdr-android" and the post\'s address');
+  const pictures = [...body.matchAll(/<img src="([^"]+)" alt="([^"]+)"/g)];
+  assert.equal(pictures.length, 3, 'the spaces, the terminal and the chat');
+  for (const [, path, alt] of pictures) {
+    assert.match(path, /^\/images\/projects\/kudde-[a-z]+\.webp$/);
+    assert.ok(existsSync(new URL(`public${path}`, root)), path);
+    assert.ok(alt.length > 10, path);
+  }
+});
+
+test('Vaste Grond\'s page: the hook, three numbers and its link, its story in three parts, nothing private', () => {
+  const src = read('src/pages/projects/VasteGrond.mdx');
+  const fm = readFrontmatter(src);
+  assert.equal(fm.hook, 'A Dutch web app for keeping up spiritual habits, alone or together with your kring. You tick off what you did, share a prayer request, and prepare the next evening. It\'s in alpha.');
+  assert.equal(fm.preview, 'https://vastegrond.app');
+  assert.equal(fm.github, undefined, 'its repository is private');
+  assert.deepEqual(statsOf(src), [
+    STAT('7', 'habits, each daily or weekly'), STAT('365', 'verses, one a day'), STAT('0', 'habits a leader can see'),
+  ]);
+  const body = bodyOf(src);
+  assert.deepEqual([...body.matchAll(/^## (.+)$/gm)].map((m) => m[1]), ['What I Built', 'Key Decisions', 'Outcome']);
+  assert.match(body, /\]\(\/blog\/vaste-grond\)/, 'it names its post');
+  assert.match(body, /never which habit or what they wrote/);
+  const pictures = [...body.matchAll(/[<]img src="([^"]+)" alt="([^"]+)"/g)];
+  assert.deepEqual(pictures.map((m) => m[1]), ['today', 'prayers', 'shared', 'evenings'].map((n) => `/images/projects/vastegrond-${n}.webp`), 'the four screens of its public page');
+  for (const [, path, alt] of pictures) { assert.ok(existsSync(new URL(`public${path}`, root)), path); assert.ok(alt.length > 10, path); }
+  assert.match(body, /The names and messages on these screens are made up\./);
+  assert.doesNotMatch(body, /3[.,]99|premium|tester|github\.com|per month/i, 'no prices, plans, testers or code link');
+});
+
+test('The numbers that moved: Henk 5,573 tests; bible-tui ~6,900 lines, about 5,400 of them core', () => {
+  const henk = read('src/pages/projects/Henk.mdx'), bible = read('src/pages/projects/BibleTui.mdx');
+  assert.equal(henk.match(/5,573/g)?.length, 2, 'its number and its Outcome');
+  assert.ok(details.find((d) => d.id === 'henk').dims.some((d) => d.value === '5,573'));
+  assert.ok(statsOf(bible).some((s) => s.value === '~6,900'));
+  assert.ok(bible.includes('a shared core crate of about 5,400 lines'));
+  assert.ok(bible.includes('and the first version was 102 lines'));
+  assert.ok(bible.includes('the web version keeps your bookmarks but doesn\'t remember your place yet'));
 });
 
 // ---- stone-project-pages: Finance Bot's window ----
@@ -372,22 +434,16 @@ const statsOf = (src) => {
 
 test('Henk.mdx\'s and BibleTui.mdx\'s stats are their StatStrip values, in order', () => {
   assert.deepEqual(statsOf(read('src/pages/projects/Henk.mdx')), [
-    STAT('3,660', 'tests, SDK mocked out'),
+    STAT('5,573', 'tests, SDK mocked out'),
     STAT('1', 'owner; everyone else is dropped'),
     STAT('4', 'egress ports, zero inbound'),
     STAT('exactly once', 'event replay across restarts'),
   ]);
   assert.deepEqual(statsOf(read('src/pages/projects/BibleTui.mdx')), [
     STAT('102', 'lines to put it in the browser'),
-    STAT('~5,500', 'lines of Rust in all'),
+    STAT('~6,900', 'lines of Rust in all'),
     STAT('3', 'translations, nothing leaves the device'),
     STAT('13.3 MB', 'of WASM, scripture included'),
-  ]);
-  assert.deepEqual(statsOf(read('src/pages/projects/HerdrAndroid.mdx')), [
-    STAT('14 ms', 'for 95% of terminal frames'),
-    STAT('66 ms', 'to show an agent\'s last screen'),
-    STAT('0', 'Google services'),
-    STAT('6', 'working days to v0.3.0'),
   ]);
   for (const name of ['AnnaAssistant', 'EncryptedChatTUI', 'ResumePage']) {
     assert.equal(statsOf(read(`src/pages/projects/${name}.mdx`)), null, `${name} has no stats`);
@@ -432,14 +488,14 @@ test('The function: otherWriting gives the three newest other published posts, n
   assert.deepEqual(otherWriting(sources, { href: '/blog/c', window: true }), []);
 });
 
-test('otherWriting on the real posts: spec-factory gets herdr-android, henk-watchdog and bible-tui', () => {
+test('otherWriting on the real posts: spec-factory gets vaste-grond, herdr-android and henk-watchdog', () => {
   const others = otherWriting(blogSources, { href: '/blog/spec-factory' });
   assert.deepEqual(others.map((p) => [p.href, p.date]), [
+    ['/blog/vaste-grond', '31 December 2026'],
     ['/blog/herdr-android', '12 November 2026'],
     ['/blog/henk-watchdog', '9 October 2026'],
-    ['/blog/bible-tui', '16 September 2026'],
   ]);
-  assert.equal(others[0].title, 'herdr, on my phone');
+  assert.equal(others[0].title, 'Finding Solid Ground');
 });
 
 // ---- the derivations the copy check needs ----
@@ -462,9 +518,9 @@ test('introFromHook: This site\'s card reads its intro from ResumePage.mdx\'s ho
   assert.equal(card.text, readFrontmatter(read('src/pages/projects/ResumePage.mdx')).hook);
   const chat = built.register.find((r) => r.href === '/projects/EncryptedChatTUI');
   assert.equal(chat.text, undefined, 'Encrypted Chat TUI keeps its one-liner (`what`)');
-  const herdr = built.details.find((d) => d.href === '/projects/HerdrAndroid');
-  assert.equal(herdr.group, 'running');
-  assert.deepEqual(herdr.dims.slice(0, 2), [{ value: '14 ms', label: 'for 95% of terminal frames' }, { value: '0', label: 'Google services' }], 'the card\'s two numbers');
+  const kudde = built.details.find((d) => d.href === '/projects/Kudde');
+  assert.equal(kudde.group, 'running');
+  assert.deepEqual(kudde.dims.slice(0, 2), [{ value: '14 ms', label: 'for 95% of terminal frames' }, { value: '0', label: 'Google services' }], 'the card\'s two numbers');
 });
 
 // ---- stone-project-pages: This site's page speaks stone (chunk 10) ----
@@ -490,22 +546,23 @@ test('No drawing sheet left (source): the approved description and tech, no shee
   assert.doesNotMatch(rest, /Claude|prompt/i, 'the page leaves Claude out');
 });
 
-test('The claim holds: more than a hundred browser tests written in tests/*.e2e.mjs', () => {
+test('The claim holds: hundreds of browser tests written in tests/*.e2e.mjs', () => {
   const files = readdirSync(new URL('tests/', root)).filter((f) => f.endsWith('.e2e.mjs'));
   // a call written once counts once, also inside a loop
   const n = files.reduce((sum, f) => sum + (read(`tests/${f}`).match(/(^|[^.\w$])test\(/gm) ?? []).length, 0);
-  assert.ok(n > 100, `${n} test( calls`);
+  assert.ok(n >= 200, `${n} test( calls`);
+  assert.ok(read(SITE_MDX).includes('Hundreds of browser tests'));
 });
 
-test('This site\'s numbers hold: the terminal\'s command count and its theme answer are what the page says', () => {
+test('This site\'s numbers hold: the terminal\'s command count is what the page says, and theme dark is offered where it works', () => {
   const term = read('src/scripts/interactive-terminal.ts');
   const count = (term.match(/this\.commands\.set\(/g) ?? []).length;
   const src = read(SITE_MDX);
   assert.equal(readFrontmatter(src).description.match(/a (\d+)-command/)?.[1], String(count), 'the description\'s count');
   assert.equal(bodyOf(src).match(/It implements (\d+) commands/)?.[1], String(count), 'The Terminal\'s count');
-  const answer = term.match(/commands\.set\('theme',[\s\S]*?handler: \(\) => '([^']+)'/)?.[1];
-  assert.equal(answer, 'There is one theme: light.');
-  assert.ok(bodyOf(src).includes(`with \`theme\`. ${answer}`), 'the page quotes the answer');
+  assert.ok(bodyOf(src).includes('`theme dark` in the terminal does the same.'));
+  assert.match(term, /commands\.set\('theme'/);
+  assert.doesNotMatch(term + src, /one theme/i);
 });
 
 // ---- stone-inner-pages, chunk 11: every inner page ----
