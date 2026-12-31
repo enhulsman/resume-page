@@ -14,7 +14,7 @@ TBD - created by archiving change stone-inner-pages. Update Purpose after archiv
 #### Scenario: Every project once, in its group
 - **GIVEN** /projects loaded
 - **WHEN** the cards under each group are read
-- **THEN** Running holds Henk, Finance Bot, Homelab and This site; Paused bible-tui and Encrypted Chat TUI; Done pytaiga-mcp and Claude Sandbox (by their listing titles, in `home.ts` order); each card links to its project page; ANNA has no card
+- **THEN** Running holds Henk, Finance Bot, Homelab, kudde, Vaste Grond and This site; Paused bible-tui and Encrypted Chat TUI; Done pytaiga-mcp and Claude Sandbox (by their listing titles, in `home.ts` order); each card links to its project page; ANNA has no card
 
 #### Scenario: Made for fun
 - **GIVEN** /projects loaded
@@ -40,7 +40,7 @@ Each project SHALL be a card of ribbed glass (Ezra, 2026-11-10, I2e) that is one
 #### Scenario: A card's contents
 - **GIVEN** /projects loaded at 1440x900
 - **WHEN** Henk's card and This site's card are read
-- **THEN** Henk's is one link to `/projects/Henk` holding "Henk, homelab agent" (its listing title), "02", its status, its `text` and the figures "4" and "3,660" with their labels; This site's holds "This site", its status and the approved hook as its intro, and no figures
+- **THEN** Henk's is one link to `/projects/Henk` holding "Henk, homelab agent" (its listing title), "02", its status, its `text` and the figures "4" and "5,573" with their labels; This site's holds "This site", its status and the approved hook as its intro, and no figures
 
 #### Scenario: Two per row, then one
 - **GIVEN** /projects at 1440x900, at 999x900 and at 390x844
@@ -68,12 +68,12 @@ Each project SHALL be a card of ribbed glass (Ezra, 2026-11-10, I2e) that is one
 - **THEN** the captures are identical and the hovered card does not move
 
 ### Requirement: Each project has its own light; Finance Bot has its own hue
-The cards' lights SHALL come from `projectLights` in `src/config/glass.ts`, one per project: the hero's three projects (Henk, Homelab, Claude Sandbox) their card's light; bible-tui amber, pytaiga-mcp teal, Encrypted Chat TUI violet and This site a warm light (as tuned in the sketches); and Finance Bot a light of its own (Ezra's fix), no longer the benched grey-blue mist: its deep colour at least 30 degrees of hue away from every other project light's deep colour and from the mist, and saturated (HSL saturation at least 0.25). Without WebGL each card SHALL show its ground with a soft gradient of its light's colour.
+The cards' lights SHALL come from `projectLights` in `src/config/glass.ts`, one per project: the hero's three projects (Henk, Homelab, Claude Sandbox) their card's light; bible-tui amber, pytaiga-mcp teal, Encrypted Chat TUI violet and This site a warm light (as tuned in the sketches); kudde a muted orchid; Vaste Grond a wheat yellow in the study's dusk shape, a pale sun low over firm ground; and Finance Bot a light of its own (Ezra's fix), no longer the benched grey-blue mist: its deep colour at least 30 degrees of hue away from every other project light's deep colour and from the mist, and saturated (HSL saturation at least 0.25). Without WebGL each card SHALL show its ground with a soft gradient of its light's colour.
 
 #### Scenario: Lights in config
 - **GIVEN** `projectLights` and `glassCards` in a unit test
 - **WHEN** they are read
-- **THEN** there is one light per project except ANNA (eight), Henk's, Homelab's and Claude Sandbox's are their hero card's, and no two projects share a light
+- **THEN** there is one light per project except ANNA (ten), Henk's, Homelab's and Claude Sandbox's are their hero card's, and no two projects share a light
 
 #### Scenario: Finance Bot's own hue
 - **GIVEN** `projectLights.finance`, the other project lights and the benched mist card in a unit test

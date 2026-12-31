@@ -220,7 +220,7 @@ Every ribbed light in `src/config/glass.ts` (each of `glassCards`, each `project
 #### Scenario: Every light has both sets
 - **GIVEN** `glassCards`, `projectLights` and the phone bands in a unit test
 - **WHEN** each light's day and night values are read
-- **THEN** every card has a `night` set with a ground and a wash; each night ground's relative luminance is under 0.05, none is (0, 0, 0), each one's largest channel is its night wash's largest channel, and the ten lights (ANNA, Henk, Homelab, Claude Sandbox, Finance Bot, bible-tui, pytaiga-mcp, Encrypted Chat TUI, herdr-android, This site) have at least eight different night grounds between them; every phone band with a day tune has a night tune; and each card's day `base`, `tune`, `wash` and `distance` equal the values recorded in `tests/day-night-glass.test.mjs` (ANNA's `base` is (230, 220, 208) and the distances are still 0.35, 0.8, 0.5 and 0.45)
+- **THEN** every card has a `night` set with a ground and a wash; each night ground's relative luminance is under 0.05, none is (0, 0, 0), each one's largest channel is its night wash's largest channel, and the eleven lights (ANNA, Henk, Homelab, Claude Sandbox, Finance Bot, bible-tui, pytaiga-mcp, Encrypted Chat TUI, kudde, Vaste Grond, This site) have at least eight different night grounds between them; every phone band with a day tune has a night tune; and each card's day `base`, `tune`, `wash` and `distance` equal the values recorded in `tests/day-night-glass.test.mjs` (ANNA's `base` is (230, 220, 208) and the distances are still 0.35, 0.8, 0.5 and 0.45)
 
 #### Scenario: Both sets in the page
 - **GIVEN** the homepage and /projects loaded
